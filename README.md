@@ -28,8 +28,8 @@ Ferme le terminal, rouvre-le, et tape `uv --version`. Si un numéro s'affiche, c
 ### Étape 2 : récupérer Vélo et installer la commande `velo`
 
 ```bash
-git clone https://github.com/tilouc/projet-final-langage-interprete.git
-cd projet-final-langage-interprete
+git clone https://github.com/ynwaaron10/velo.git
+cd velo
 uv tool install .
 ```
 
