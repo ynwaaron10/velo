@@ -82,3 +82,19 @@ def test_vehicle_types_facultatif(fake_api: dict, tmp_path: Path) -> None:
     assert (tmp_path / "station_information.json").exists()
     assert not (tmp_path / "vehicle_types.json").exists()
     assert gbfs.static_files_date(tmp_path) is not None
+
+
+def test_date_lastupdatedother_de_velib() -> None:
+    """Vélib' écrit « lastUpdatedOther » au lieu de « last_updated » : accepté aussi."""
+    data = {
+        "lastUpdatedOther": 1796381756,
+        "ttl": 3600,
+        "data": {"stations": [{
+            "station_id": 213688169, "num_bikes_available": 0, "num_docks_available": 32,
+            "is_installed": 1, "is_renting": 1, "is_returning": 1, "last_reported": 1796378503,
+        }]},
+    }
+    snapshot = gbfs.parse_station_status(data)
+    assert snapshot.last_updated.timestamp() == 1796381756
+    assert snapshot.stations[0].station_id == "213688169"
+    assert snapshot.stations[0].docks == 32

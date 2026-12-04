@@ -254,8 +254,11 @@ def parse_station_status(data: dict[str, Any]) -> Snapshot:
     Chaque station est vérifiée. Si une seule est abîmée (par exemple
     "beaucoup" vélos au lieu d'un nombre), on la saute et on continue.
     """
+    # Vélib' ne respecte pas le standard ici : sa date s'appelle « lastUpdatedOther »
+    # au lieu de « last_updated ». On accepte les deux noms.
+    raw_date = data.get("last_updated", data.get("lastUpdatedOther"))
     try:
-        last_updated = parse_time(data.get("last_updated"))
+        last_updated = parse_time(raw_date)
     except (ValueError, OSError) as exc:
         raise NetworkError("station_status invalide : date « last_updated » manquante.") from exc
 
@@ -273,7 +276,7 @@ def parse_station_status(data: dict[str, Any]) -> Snapshot:
                     is_installed=_flag(raw, "is_installed"),
                     is_renting=_flag(raw, "is_renting"),
                     is_returning=_flag(raw, "is_returning"),
-                    last_reported=parse_time(raw.get("last_reported", data.get("last_updated"))),
+                    last_reported=parse_time(raw.get("last_reported", raw_date)),
                 )
             )
         except (ValueError, OSError) as exc:
