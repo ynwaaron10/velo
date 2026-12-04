@@ -18,7 +18,7 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from velo import commands, display, logs
+from velo import commands, display, logs, networks
 from velo.config import Config, default_config_path, load_config
 from velo.errors import VeloError
 from velo.query import GROUPS, METRICS
@@ -71,50 +71,81 @@ def build_parser() -> argparse.ArgumentParser:
                         help="chemin du fichier config.yaml (par défaut : dossier de config)")
     commands_ = parser.add_subparsers(dest="command", required=True, metavar="COMMANDE")
 
+    # --network NOM, ajouté à toutes les commandes qui parlent d'un réseau (via parents=).
+    # default=SUPPRESS : si l'option n'est pas tapée, args n'a pas d'attribut « network »,
+    # et un sous-menu (station search...) n'efface pas la valeur tapée plus haut.
+    net = argparse.ArgumentParser(add_help=False)
+    net.add_argument("--network", metavar="NOM", default=argparse.SUPPRESS,
+                     help="réseau à utiliser (voir velo network list)")
+    with_net = [net]
+
     # velo init [--force]
     init = commands_.add_parser("init", help="prépare l'outil (configuration, dossiers)")
     init.add_argument("--force", action="store_true", help="écrase la configuration existante")
 
     # velo refresh
-    commands_.add_parser("refresh", help="met à jour les données qui changent rarement")
+    commands_.add_parser("refresh", parents=with_net,
+                         help="met à jour les données qui changent rarement")
 
     # velo status
-    commands_.add_parser("status", help="résumé de l'état du réseau en temps réel")
+    commands_.add_parser("status", parents=with_net, help="résumé de l'état du réseau en temps réel")
+
+    # velo network list | add <nom> <url> [--label NOM] | remove <nom> | default <nom>
+    network = commands_.add_parser("network", help="gérer plusieurs réseaux (Vélib', Vélo'v...)")
+    network_sub = network.add_subparsers(dest="network_command", required=True, metavar="ACTION")
+    network_sub.add_parser("list", help="liste des réseaux (* = réseau par défaut)")
+    network_add = network_sub.add_parser("add", help="ajoute un réseau à partir de son gbfs.json")
+    network_add.add_argument("name", help="nom court, par exemple velib")
+    network_add.add_argument("url", help="adresse du sommaire gbfs.json du réseau")
+    network_add.add_argument("--label", metavar="NOM",
+                             help="nom affiché (par défaut : celui publié par le réseau)")
+    network_remove = network_sub.add_parser("remove", help="retire un réseau (garde ses données)")
+    network_remove.add_argument("name", help="nom court du réseau")
+    network_default = network_sub.add_parser("default", help="change le réseau par défaut")
+    network_default.add_argument("name", help="nom court du réseau")
 
     # velo station list | search <texte> | show <id>
     # Une sous-commande DANS une sous-commande : même principe, un étage de plus.
-    station = commands_.add_parser("station", help="lister, chercher ou consulter une station")
+    station = commands_.add_parser("station", parents=with_net,
+                                   help="lister, chercher ou consulter une station")
     station_sub = station.add_subparsers(dest="station_command", required=True, metavar="ACTION")
-    station_sub.add_parser("list", help="liste toutes les stations")
-    station_search = station_sub.add_parser("search", help="cherche une station par son nom")
+    station_sub.add_parser("list", parents=with_net, help="liste toutes les stations")
+    station_search = station_sub.add_parser("search", parents=with_net,
+                                            help="cherche une station par son nom")
     station_search.add_argument("text", help="texte à chercher dans le nom")
-    station_show = station_sub.add_parser("show", help="état en temps réel d'une station")
+    station_show = station_sub.add_parser("show", parents=with_net,
+                                          help="état en temps réel d'une station")
     station_show.add_argument("id", help="identifiant de la station")
 
     # velo favorites [add <id> | remove <id>]  (sans action : on affiche les favoris)
-    fav = commands_.add_parser("favorites", help="afficher, ajouter et retirer des favoris")
+    fav = commands_.add_parser("favorites", parents=with_net,
+                               help="afficher, ajouter et retirer des favoris")
     fav_sub = fav.add_subparsers(dest="favorites_command", metavar="ACTION")
-    fav_add = fav_sub.add_parser("add", help="ajoute une station aux favoris")
+    fav_add = fav_sub.add_parser("add", parents=with_net, help="ajoute une station aux favoris")
     fav_add.add_argument("id", help="identifiant de la station")
-    fav_remove = fav_sub.add_parser("remove", help="retire une station des favoris")
+    fav_remove = fav_sub.add_parser("remove", parents=with_net,
+                                    help="retire une station des favoris")
     fav_remove.add_argument("id", help="identifiant de la station")
 
     # velo alerts [--low-bikes N] [--low-docks N]
-    alerts = commands_.add_parser("alerts", help="stations vides, pleines ou hors service")
+    alerts = commands_.add_parser("alerts", parents=with_net,
+                                  help="stations vides, pleines ou hors service")
     alerts.add_argument("--low-bikes", type=non_negative_int, metavar="N",
                         help="seuil « presque vide » (remplace la configuration)")
     alerts.add_argument("--low-docks", type=non_negative_int, metavar="N",
                         help="seuil « presque pleine » (remplace la configuration)")
 
     # velo dashboard [--refresh SECONDES] [--low-bikes N] [--low-docks N]
-    dash = commands_.add_parser("dashboard", help="tableau de bord mis à jour en continu")
+    dash = commands_.add_parser("dashboard", parents=with_net,
+                                help="tableau de bord mis à jour en continu")
     dash.add_argument("--refresh", type=positive_int, metavar="SECONDES",
                       help="intervalle de mise à jour (minimum 60)")
     dash.add_argument("--low-bikes", type=non_negative_int, metavar="N")
     dash.add_argument("--low-docks", type=non_negative_int, metavar="N")
 
     # velo collect [--interval S] [--duration D | --until "AAAA-MM-JJ HH:MM" | --once]
-    collect = commands_.add_parser("collect", help="enregistre l'état du réseau régulièrement")
+    collect = commands_.add_parser("collect", parents=with_net,
+                                   help="enregistre l'état du réseau régulièrement")
     collect.add_argument("--interval", type=positive_int, metavar="SECONDES",
                          help="secondes entre deux relevés (minimum 60)")
     # « mutuellement exclusif » : on peut en donner un seul des trois, pas deux
@@ -124,7 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     stop.add_argument("--once", action="store_true", help="un seul relevé, puis arrêt")
 
     # velo history [--from AAAA-MM-JJ] [--to AAAA-MM-JJ]
-    hist = commands_.add_parser("history", help="périodes et relevés enregistrés")
+    hist = commands_.add_parser("history", parents=with_net, help="périodes et relevés enregistrés")
     # "from" est un mot réservé de Python : on range l'option sous le nom date_from
     hist.add_argument("--from", dest="date_from", metavar="AAAA-MM-JJ")
     hist.add_argument("--to", dest="date_to", metavar="AAAA-MM-JJ")
@@ -132,7 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
                       help="intervalle de collecte utilisé pour détecter les interruptions")
 
     # velo query --metric M [M ...] [filtres] [--by G] [--top N]
-    q = commands_.add_parser("query", help="analyse l'historique enregistré")
+    q = commands_.add_parser("query", parents=with_net, help="analyse l'historique enregistré")
     # nargs="+" : une ou plusieurs valeurs ; choices : seulement celles de la liste
     q.add_argument("--metric", nargs="+", choices=METRICS, required=True, metavar="METRIQUE",
                    help=f"une ou plusieurs métriques parmi : {', '.join(METRICS)}")
@@ -155,6 +186,7 @@ def build_parser() -> argparse.ArgumentParser:
 # L'aiguillage : nom de la commande -> fonction à appeler.
 # Un dictionnaire au lieu de dix « if ... elif ... » : plus court et plus clair.
 HANDLERS: dict[str, Callable[[argparse.Namespace, Config], int]] = {
+    "network": commands.cmd_network,
     "refresh": commands.cmd_refresh,
     "status": commands.cmd_status,
     "station": commands.cmd_station,
@@ -177,6 +209,9 @@ def run(args: argparse.Namespace) -> int:
     config = load_config(args.config or default_config_path())
     logs.set_console_level(config.log_level)
     logs.add_file(config.data_folder)
+    if args.command != "network":
+        # Le réseau de la commande : --network, sinon le réseau par défaut (networks.py).
+        config = networks.resolve(config, getattr(args, "network", None))
     log.debug("Commande : %s", vars(args))
     return HANDLERS[args.command](args, config)
 

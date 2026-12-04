@@ -22,7 +22,7 @@ from pathlib import Path
 from rich.console import Group
 from rich.live import Live
 
-from velo import display, favorites, gbfs, history, query, search, states, storage
+from velo import display, favorites, gbfs, history, networks, query, search, states, storage
 from velo.config import (
     MIN_DASHBOARD_REFRESH,
     MIN_INTERVAL_SECONDS,
@@ -100,6 +100,46 @@ def cmd_init(args: argparse.Namespace) -> int:
         )
         return 0
     display.console.print(f"Connexion à {config.network_name} : OK ({count} stations)")
+    return 0
+
+
+# --- velo network (fonctionnalité avancée : plusieurs réseaux) -------------------------
+
+
+def cmd_network(args: argparse.Namespace, config: Config) -> int:
+    """Quatre actions : list, add, remove, default. Voir networks.py pour les règles.
+
+    add télécharge tout de suite les trois fichiers du réseau : si le réseau est
+    injoignable ou si son gbfs.json est invalide, il n'est pas ajouté.
+    """
+    if args.network_command == "add":
+        network = networks.add_network(config, args.name, args.url, args.label)
+        folder = config.data_folder / network.key
+        gbfs.download_static_files(network.gbfs_url, folder)
+        count = len(gbfs.load_stations(folder))
+        if args.label is None:  # pas de nom donné : on prend celui publié par le réseau
+            network = networks.Network(network.key, gbfs.load_network_info(folder).name,
+                                       network.gbfs_url)
+        networks.register(config, network)
+        display.console.print(f"Réseau ajouté : {network.key} - {network.name} ({count} stations)")
+        display.console.print(f"Utilisez-le avec : velo status --network {network.key}")
+        return 0
+
+    if args.network_command == "remove":
+        network = networks.remove_network(config, args.name)
+        display.console.print(
+            f"Réseau retiré : {network.key}. Ses données restent dans {config.data_folder / network.key}"
+        )
+        return 0
+
+    if args.network_command == "default":
+        network = networks.set_default(config, args.name)
+        display.console.print(f"Réseau par défaut : {network.key} - {network.name}")
+        return 0
+
+    # velo network list
+    registry = networks.load_registry(config)
+    display.console.print(display.render_networks(list(registry.networks.values()), registry.default))
     return 0
 
 

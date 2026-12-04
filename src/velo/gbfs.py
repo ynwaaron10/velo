@@ -28,6 +28,9 @@ log = logging.getLogger(__name__)
 
 # Les trois fichiers qui changent rarement : on les garde sur le disque.
 STATIC_FEEDS = ("system_information", "station_information", "vehicle_types")
+# vehicle_types n'existe pas dans les vieux flux GBFS (1.0, par exemple Vélib') :
+# s'il manque, on continue sans lui au lieu de refuser tout le réseau.
+OPTIONAL_FEEDS = ("vehicle_types",)
 TIMEOUT_SECONDS = 15  # si le site ne répond pas en 15 s, on abandonne
 
 
@@ -91,6 +94,9 @@ def download_static_files(gbfs_url: str, folder: Path) -> None:
     feeds = discover_feeds(gbfs_url)
     folder.mkdir(parents=True, exist_ok=True)
     for name in STATIC_FEEDS:
+        if name in OPTIONAL_FEEDS and name not in feeds:
+            log.warning("Le réseau ne publie pas « %s » : fichier ignoré", name)
+            continue
         data = fetch_json(feed_url(feeds, name))
         if name == "station_information":
             parse_station_information(data)  # on vérifie AVANT d'écraser l'ancien fichier
@@ -141,6 +147,8 @@ def static_files_date(folder: Path) -> datetime | None:
     for name in STATIC_FEEDS:
         path = folder / f"{name}.json"
         if not path.exists():
+            if name in OPTIONAL_FEEDS:
+                continue  # fichier facultatif : son absence n'est pas un problème
             return None
         dates.append(datetime.fromtimestamp(path.stat().st_mtime).astimezone())
     return min(dates)

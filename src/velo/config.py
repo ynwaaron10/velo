@@ -103,11 +103,14 @@ class Config:
     low_docks: int
     dashboard_refresh: int
     log_level: str
+    # Nom court du réseau ("vlille", "velib"...). Vide = on le déduit du nom du réseau.
+    # Rempli par networks.py quand on choisit un autre réseau avec --network.
+    network_key: str = ""
 
     @property
     def network_folder(self) -> Path:
         """Le dossier du réseau. Exemple : ~/.local/share/velo/vlille"""
-        return self.data_folder / slugify(self.network_name)
+        return self.data_folder / (self.network_key or slugify(self.network_name))
 
     @property
     def history_folder(self) -> Path:

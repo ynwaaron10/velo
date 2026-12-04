@@ -19,6 +19,7 @@ from rich.text import Text
 
 from velo.history import Period, format_duration
 from velo.models import StationInfo, StationStatus
+from velo.networks import Network
 from velo.query import WEEKDAY_NAMES, QueryResult
 from velo.states import Alert, Alerts, FavoriteRow, NetworkSummary
 
@@ -96,6 +97,23 @@ def render_summary(summary: NetworkSummary) -> Table:
         f"places libres [bold]{summary.docks}[/]",
     )
     table.add_row("", f"taux de remplissage [bold]{summary.fill_rate:.0f} %[/]", "")
+    return table
+
+
+# --- velo network ---------------------------------------------------------------------
+
+
+def render_networks(networks: list[Network], default: str) -> Table:
+    """La liste des réseaux. Une étoile marque le réseau par défaut."""
+    table = Table(box=None, header_style="bold")
+    table.add_column("")
+    table.add_column("Nom")
+    table.add_column("Réseau")
+    table.add_column("Adresse gbfs.json")
+    for network in networks:
+        source = " (config.yaml)" if network.from_config else ""
+        table.add_row("*" if network.key == default else "", network.key,
+                      network.name + source, network.gbfs_url)
     return table
 
 
