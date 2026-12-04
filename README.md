@@ -90,6 +90,9 @@ uv run ruff check    # vérifie que le code est propre
 | `velo collect [--interval S] [--duration D \| --until "AAAA-MM-JJ HH:MM" \| --once]` | noter l'état du réseau à intervalle régulier |
 | `velo history [--from AAAA-MM-JJ] [--to AAAA-MM-JJ]` | voir ce qui a été noté |
 | `velo query --metric M [M ...] [filtres] [--by G] [--top N]` | analyser ce qui a été noté |
+| `velo network list` / `add <nom> <url>` / `remove <nom>` / `default <nom>` | gérer plusieurs réseaux (voir [Fonctionnalités avancées](#fonctionnalités-avancées)) |
+
+Toutes les commandes acceptent aussi `--network <nom>` pour choisir un autre réseau que V'Lille, par exemple `velo status --network velib`.
 
 Perdu ? `velo <commande> --help` explique chaque commande en détail.
 
@@ -176,6 +179,7 @@ Vélo relit ce fichier à chaque commande et le vérifie :
 ```text
 <dossier de données>/
 ├── velo.log                      le journal de bord (tout ce qui s'est passé, avec l'heure)
+├── networks.json                 les réseaux ajoutés avec velo network add (s'il y en a)
 └── vlille/
     ├── system_information.json   la carte d'identité du réseau
     ├── station_information.json  la liste des stations (nom, numéro, taille)
@@ -185,6 +189,8 @@ Vélo relit ce fichier à chaque commande et le vérifie :
         ├── 2026-11-18.csv
         └── 2026-11-19.csv
 ```
+
+Chaque réseau ajouté avec `velo network add` a son propre dossier à côté de `vlille/` (par exemple `velib/`), rangé exactement de la même façon.
 
 Un fichier CSV, c'est un tableau écrit en texte : une ligne par station et par relevé, les colonnes séparées par des virgules.
 
@@ -280,6 +286,7 @@ cli.py → commands.py → config.py      les réglages
 | `history.py` | le découpage en périodes |
 | `query.py` | trier, grouper, calculer |
 | `display.py` | tout l'affichage dans le terminal (avec Rich), sans aucun calcul |
+| `networks.py` | la liste des réseaux, le réseau par défaut, et le choix du réseau avec `--network` |
 | `logs.py` | le journal de bord, à l'écran et dans `velo.log` |
 | `errors.py` | les erreurs prévues (`VeloError`) |
 
@@ -300,4 +307,37 @@ Les tests utilisent de petits fichiers préparés à la main, dans `tests/data/`
 
 ## Fonctionnalités avancées
 
-Aucune pour l'instant : le socle obligatoire est complet.
+### Plusieurs réseaux
+
+V'Lille n'est qu'un réseau parmi des centaines : Vélib' à Paris, Vélo'v à Lyon, V3 à Bordeaux… Tous publient leurs données au même format GBFS. Comme `gbfs.py` sait déjà lire n'importe quel flux GBFS, Vélo peut suivre plusieurs réseaux à la fois.
+
+```bash
+velo network add velib https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole/gbfs.json
+velo network list                          # les réseaux connus, * = réseau par défaut
+velo status --network velib                # le résumé de Vélib', en direct
+velo station search --network velib bastille
+velo favorites add --network velib 213688169
+velo network default velib                 # Vélib' devient le réseau utilisé sans --network
+velo network remove velib                  # retire Vélib' (ses données restent sur le disque)
+```
+
+| Commande | À quoi elle sert |
+|---|---|
+| `velo network list` | la liste des réseaux, avec une `*` devant le réseau par défaut |
+| `velo network add <nom> <url> [--label NOM]` | ajoute un réseau à partir de l'adresse de son `gbfs.json`, et télécharge tout de suite ses trois fichiers |
+| `velo network remove <nom>` | retire un réseau de la liste |
+| `velo network default <nom>` | choisit le réseau utilisé quand on ne tape pas `--network` |
+| `--network <nom>` | sur toutes les commandes : utiliser ce réseau, juste pour cette fois |
+
+Le `<nom>` est un nom court qu'on tape dans les commandes (`velib`) : des minuscules, des chiffres et des tirets. Le nom affiché à l'écran est celui que le réseau publie lui-même, ou celui donné avec `--label "Vélib' Métropole"`.
+
+**Nos choix, et pourquoi**
+
+- **Le réseau de `config.yaml` est toujours là.** C'est le réseau « de base », appelé par son nom court (`vlille`). On ne peut pas le retirer avec `velo network remove` : pour le changer, on modifie `config.yaml`.
+- **Les réseaux ajoutés vont dans `networks.json`, pas dans `config.yaml`.** `config.yaml` est écrit à la main par l'utilisateur, avec ses commentaires : si l'outil le réécrivait, il risquerait de les effacer. `networks.json` est géré par l'outil, comme `favorites.json`. Et l'énoncé est respecté : aucune adresse n'est écrite dans le code, c'est l'utilisateur qui donne celle du `gbfs.json`.
+- **Un dossier par réseau.** Les fichiers GBFS, les favoris et l'historique de Vélib' vont dans `velib/`, ceux de V'Lille dans `vlille/`. Les numéros de stations ne se mélangent donc jamais d'un réseau à l'autre. Et le reste du code n'a presque pas changé : `networks.py` donne à chaque commande une config tournée vers le bon réseau, et la commande travaille comme avant.
+- **Même règle de priorité que les autres réglages :** l'option `--network` tapée, sinon le réseau par défaut choisi avec `velo network default`, sinon le réseau de `config.yaml`.
+- **Un réseau injoignable n'est pas ajouté.** `velo network add` télécharge les fichiers d'abord, et n'enregistre le réseau que si tout s'est bien passé.
+- **On accepte les réseaux qui ne suivent pas tout à fait le standard.** Vélib' publie une ancienne version du format (GBFS 1.0) : il n'a pas de fichier `vehicle_types`, et la date de `station_status` s'appelle `lastUpdatedOther` au lieu de `last_updated`. `gbfs.py` accepte ces deux différences au lieu de refuser tout le réseau.
+
+**Pas encore fait :** `velo refresh` ne met à jour qu'un seul réseau à la fois (celui choisi avec `--network`, ou le réseau par défaut).
