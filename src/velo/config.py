@@ -22,6 +22,7 @@ import re
 import sys
 import unicodedata
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +32,18 @@ from velo.errors import ConfigError
 
 # --- Les valeurs par défaut (le « réglage d'usine ») ---------------------------
 
-DEFAULT_NETWORK_NAME = "V'Lille"
-DEFAULT_GBFS_URL = "https://media.ilevia.fr/opendata/gbfs.json"
+def _load_default_network() -> tuple[str, str]:
+    """Lit le réseau par défaut dans defaults.yaml, livré avec le paquet.
+
+    Aucune adresse n'est écrite dans le code : elle est dans ce fichier de données.
+    importlib.resources le retrouve où que Vélo soit installé.
+    """
+    raw = yaml.safe_load(resources.files("velo").joinpath("defaults.yaml").read_text(encoding="utf-8"))
+    network = raw["network"]
+    return str(network["name"]), str(network["gbfs_url"])
+
+
+DEFAULT_NETWORK_NAME, DEFAULT_GBFS_URL = _load_default_network()
 DEFAULT_MAX_AGE_DAYS = 7
 DEFAULT_INTERVAL_SECONDS = 120
 DEFAULT_LOW_BIKES = 2

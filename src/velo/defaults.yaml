@@ -1,0 +1,10 @@
+# Le réseau utilisé par défaut : celui que « velo init » écrit dans config.yaml,
+# et celui qu'on prend si config.yaml ne dit rien.
+#
+# Pourquoi un fichier à part ? L'énoncé interdit d'écrire une adresse dans le code.
+# L'adresse de V'Lille vit donc ici, dans un fichier de données, pas dans un .py.
+# Pour suivre un autre réseau : modifiez network.gbfs_url dans votre config.yaml,
+# ou ajoutez-le avec « velo network add <nom> <url> ».
+network:
+  name: "V'Lille"
+  gbfs_url: https://media.ilevia.fr/opendata/gbfs.json

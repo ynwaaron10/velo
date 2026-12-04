@@ -277,6 +277,7 @@ cli.py → commands.py → config.py      les réglages
 | `cli.py` | comprend ce que tu as tapé (avec argparse), charge les réglages, passe la main à la bonne commande, et transforme les erreurs en messages clairs |
 | `commands.py` | une fonction par commande : le chef d'orchestre qui appelle les autres fichiers dans l'ordre |
 | `config.py` | lit, vérifie et crée `config.yaml` |
+| `defaults.yaml` | le réseau par défaut (V'Lille) et son adresse : un fichier de données, pas du code |
 | `gbfs.py` | **le seul fichier qui parle à V'Lille** : il lit le sommaire `gbfs.json`, télécharge, vérifie, et recopie tout dans des fiches simples (versions 2.x et 3.0 du format) |
 | `models.py` | les fiches simples que tout le monde se passe : `StationInfo`, `StationStatus`, `Snapshot` |
 | `states.py` | les règles « vide / pleine / hors service », le résumé du réseau, les alertes, les lignes des favoris |
@@ -291,7 +292,7 @@ cli.py → commands.py → config.py      les réglages
 | `errors.py` | les erreurs prévues (`VeloError`) |
 
 Trois règles de l'énoncé, et comment on les respecte :
-- **« Aucune URL écrite en dur »** : seule l'adresse du sommaire `gbfs.json` est dans `config.yaml`. Les adresses des autres fichiers sont lues dans ce sommaire.
+- **« Aucune URL écrite en dur »** : aucun fichier `.py` ne contient d'adresse. Celle de V'Lille, utilisée par défaut, est dans `src/velo/defaults.yaml`, un fichier de données livré avec l'outil, que `velo init` recopie dans `config.yaml`. Pour les autres réseaux, c'est l'utilisateur qui tape l'adresse (`velo network add <nom> <url>`). Les adresses des autres fichiers GBFS sont toujours lues dans le sommaire `gbfs.json`.
 - **« La lecture du GBFS est isolée dans un seul module »** : c'est `gbfs.py`. Tous les autres fichiers manipulent les fiches de `models.py`, jamais le JSON.
 - **« L'affichage est séparé des calculs »** : `states.py` calcule sans rien afficher, `display.py` affiche sans rien calculer. Résultat : le tableau de bord réutilise exactement les mêmes fonctions que `status`, `favorites` et `alerts`.
 

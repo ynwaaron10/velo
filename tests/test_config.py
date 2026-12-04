@@ -73,3 +73,11 @@ def test_fichier_par_defaut_relisible(tmp_path: Path) -> None:
 def test_slugify() -> None:
     assert slugify("V'Lille") == "vlille"
     assert slugify("Vélib' Métropole") == "velibmetropole"
+
+
+def test_aucune_adresse_dans_le_code() -> None:
+    """L'adresse par défaut vient de defaults.yaml, et aucun fichier .py n'en contient."""
+    assert DEFAULT_GBFS_URL.startswith("https://")
+    source = Path(__file__).parent.parent / "src" / "velo"
+    for path in source.glob("*.py"):
+        assert DEFAULT_GBFS_URL not in path.read_text(encoding="utf-8"), path.name
