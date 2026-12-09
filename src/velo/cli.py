@@ -84,8 +84,10 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--force", action="store_true", help="écrase la configuration existante")
 
     # velo refresh
-    commands_.add_parser("refresh", parents=with_net,
-                         help="met à jour les données qui changent rarement")
+    # velo refresh [--network NOM [NOM ...]] : sans --network, tous les réseaux connus
+    refresh = commands_.add_parser("refresh", help="met à jour les données qui changent rarement")
+    refresh.add_argument("--network", nargs="+", metavar="NOM", dest="refresh_networks",
+                         help="réseaux à mettre à jour (par défaut : tous, voir velo network list)")
 
     # velo status
     commands_.add_parser("status", parents=with_net, help="résumé de l'état du réseau en temps réel")
@@ -209,7 +211,7 @@ def run(args: argparse.Namespace) -> int:
     config = load_config(args.config or default_config_path())
     logs.set_console_level(config.log_level)
     logs.add_file(config.data_folder)
-    if args.command != "network":
+    if args.command not in ("network", "refresh"):  # ces deux-là gèrent plusieurs réseaux
         # Le réseau de la commande : --network, sinon le réseau par défaut (networks.py).
         config = networks.resolve(config, getattr(args, "network", None))
     log.debug("Commande : %s", vars(args))

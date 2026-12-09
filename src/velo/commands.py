@@ -147,15 +147,34 @@ def cmd_network(args: argparse.Namespace, config: Config) -> int:
 
 
 def cmd_refresh(args: argparse.Namespace, config: Config) -> int:
-    """Retélécharge les trois fichiers qui changent rarement (stations, réseau, types de vélos)."""
-    gbfs.download_static_files(config.gbfs_url, config.network_folder)
-    count = len(gbfs.load_stations(config.network_folder))
-    moment = datetime.now().astimezone()
-    log.info("Fichiers du réseau mis à jour (%d stations)", count)
-    display.console.print(
-        f"{config.network_name} - mise à jour du {display.format_moment(moment)} : {count} stations"
-    )
-    return 0
+    """Retélécharge les trois fichiers qui changent rarement (stations, réseau, types de vélos).
+
+    Sans --network : tous les réseaux connus (velo network list). Avec --network velib vlille :
+    seulement ceux-là. Si un réseau ne répond pas, on le signale et on passe au suivant :
+    une panne à Paris n'empêche pas de mettre à jour Lille. Code de sortie 1 s'il y a eu une panne.
+    """
+    registry = networks.load_registry(config)
+    keys = args.refresh_networks or list(registry.networks)
+    # On vérifie tous les noms AVANT de télécharger quoi que ce soit : une faute de frappe
+    # donne tout de suite une erreur claire.
+    targets = [networks.resolve(config, key) for key in keys]
+
+    failures = 0
+    for target in targets:
+        try:
+            gbfs.download_static_files(target.gbfs_url, target.network_folder)
+            count = len(gbfs.load_stations(target.network_folder))
+        except VeloError as exc:
+            failures += 1
+            log.error("Mise à jour impossible pour %s : %s", target.network_name, exc)
+            display.print_error(f"{target.network_name} : mise à jour impossible ({exc})")
+            continue
+        moment = datetime.now().astimezone()
+        log.info("Fichiers du réseau %s mis à jour (%d stations)", target.network_key, count)
+        display.console.print(
+            f"{target.network_name} - mise à jour du {display.format_moment(moment)} : {count} stations"
+        )
+    return 1 if failures else 0
 
 
 # --- velo status ---------------------------------------------------------------------------

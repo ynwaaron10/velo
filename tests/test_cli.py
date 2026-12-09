@@ -1,5 +1,6 @@
 """Tests de bout en bout : on appelle main() comme si on tapait la commande."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -156,3 +157,102 @@ def test_dashboard_refresh_minimum(fake_api: dict, config_path: Path, capsys) ->
     velo(config_path, "refresh")
     assert velo(config_path, "dashboard", "--refresh", "10") == 1
     assert "au moins 60" in capsys.readouterr().err
+
+
+# --- Plusieurs réseaux (fonctionnalité avancée) -------------------------------------------
+
+VELIB_URL = "https://velib.test/gbfs.json"
+
+
+@pytest.fixture
+def fake_velib(fake_api: dict) -> dict:
+    """Ajoute à la fausse API un second réseau, avec les mêmes particularités que Vélib' :
+    GBFS 1.0 (flux rangés sous « en »), pas de vehicle_types, et « lastUpdatedOther »
+    au lieu de « last_updated » dans station_status."""
+    def copy(name: str) -> dict:
+        return json.loads(json.dumps(fake_api[f"https://test.local/{name}.json"]))
+
+    system = copy("system_information")
+    system["data"]["name"] = "Vélib' Métropole"
+    status = copy("station_status")
+    status["lastUpdatedOther"] = status.pop("last_updated")
+    names = ("system_information", "station_information", "station_status")
+    fake_api[VELIB_URL] = {"data": {"en": {"feeds": [
+        {"name": n, "url": f"https://velib.test/{n}.json"} for n in names
+    ]}}}
+    fake_api["https://velib.test/system_information.json"] = system
+    fake_api["https://velib.test/station_information.json"] = copy("station_information")
+    fake_api["https://velib.test/station_status.json"] = status
+    return fake_api
+
+
+def test_network_add_list_status(fake_velib: dict, config_path: Path, capsys) -> None:
+    assert velo(config_path, "network", "add", "velib", VELIB_URL) == 0
+    out = capsys.readouterr().out
+    assert "Réseau ajouté : velib - Vélib' Métropole (6 stations)" in out
+
+    assert velo(config_path, "network", "list") == 0
+    out = capsys.readouterr().out
+    assert "vlille" in out and "velib" in out and "V'Lille (config.yaml)" in out
+
+    assert velo(config_path, "status", "--network", "velib") == 0
+    assert "Vélib' Métropole" in capsys.readouterr().out
+    assert velo(config_path, "station", "search", "--network", "velib", "vauban") == 0
+    assert "Vauban" in capsys.readouterr().out
+
+
+def test_network_favoris_separes(fake_velib: dict, config_path: Path, capsys) -> None:
+    assert velo(config_path, "init") == 0
+    assert velo(config_path, "network", "add", "velib", VELIB_URL) == 0
+    assert velo(config_path, "favorites", "add", "--network", "velib", "5") == 0
+    data = load_config(config_path).data_folder
+    assert (data / "velib" / "favorites.json").exists()
+    assert not (data / "vlille" / "favorites.json").exists()
+
+
+def test_network_default_et_remove(fake_velib: dict, config_path: Path, capsys) -> None:
+    assert velo(config_path, "network", "add", "velib", VELIB_URL) == 0
+    assert velo(config_path, "network", "default", "velib") == 0
+    capsys.readouterr()
+    assert velo(config_path, "status") == 0  # sans --network : le réseau par défaut
+    assert "Vélib' Métropole" in capsys.readouterr().out
+
+    assert velo(config_path, "network", "remove", "velib") == 1  # c'est le réseau par défaut
+    assert "par défaut" in capsys.readouterr().err
+    assert velo(config_path, "network", "remove", "vlille") == 1  # c'est celui de config.yaml
+    assert velo(config_path, "network", "default", "vlille") == 0
+    assert velo(config_path, "network", "remove", "velib") == 0
+    capsys.readouterr()
+    assert velo(config_path, "status", "--network", "velib") == 1
+    assert "inconnu" in capsys.readouterr().err
+
+
+def test_network_add_injoignable(fake_api: dict, config_path: Path, capsys) -> None:
+    """Un réseau qui ne répond pas n'est pas ajouté."""
+    assert velo(config_path, "network", "add", "lyon", "https://lyon.test/gbfs.json") == 1
+    assert "injoignable" in capsys.readouterr().err
+    assert velo(config_path, "network", "list") == 0
+    assert "lyon" not in capsys.readouterr().out
+
+
+def test_refresh_plusieurs_reseaux(fake_velib: dict, config_path: Path, capsys) -> None:
+    assert velo(config_path, "network", "add", "velib", VELIB_URL) == 0
+    capsys.readouterr()
+
+    assert velo(config_path, "refresh") == 0  # sans --network : tous les réseaux
+    out = capsys.readouterr().out
+    assert "V'Lille - mise à jour" in out and "Vélib' Métropole - mise à jour" in out
+
+    assert velo(config_path, "refresh", "--network", "velib") == 0  # un seul
+    out = capsys.readouterr().out
+    assert "Vélib' Métropole" in out and "V'Lille" not in out
+
+    assert velo(config_path, "refresh", "--network", "toulouse") == 1  # nom inconnu
+    assert "inconnu" in capsys.readouterr().err
+
+    # Vélib' en panne : V'Lille est quand même mis à jour, et le code de sortie vaut 1
+    del fake_velib["https://velib.test/station_information.json"]
+    assert velo(config_path, "refresh") == 1
+    captured = capsys.readouterr()
+    assert "V'Lille - mise à jour" in captured.out
+    assert "Vélib' Métropole : mise à jour impossible" in captured.err

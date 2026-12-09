@@ -78,7 +78,7 @@ uv run ruff check    # vérifie que le code est propre
 | Commande | À quoi elle sert |
 |---|---|
 | `velo init [--force]` | prépare tout au premier lancement |
-| `velo refresh` | remet à jour la liste des stations (elle change rarement) |
+| `velo refresh [--network NOM ...]` | remet à jour la liste des stations (elle change rarement), pour tous les réseaux ou ceux donnés |
 | `velo status` | le résumé du réseau, en direct |
 | `velo station list` | la liste de toutes les stations, avec leur numéro |
 | `velo station search <texte>` | chercher une station par son nom |
@@ -92,7 +92,7 @@ uv run ruff check    # vérifie que le code est propre
 | `velo query --metric M [M ...] [filtres] [--by G] [--top N]` | analyser ce qui a été noté |
 | `velo network list` / `add <nom> <url>` / `remove <nom>` / `default <nom>` | gérer plusieurs réseaux (voir [Fonctionnalités avancées](#fonctionnalités-avancées)) |
 
-Toutes les commandes acceptent aussi `--network <nom>` pour choisir un autre réseau que V'Lille, par exemple `velo status --network velib`.
+Toutes les commandes acceptent aussi `--network <nom>` pour choisir un autre réseau que V'Lille, par exemple `velo status --network velib`. Pour `velo refresh`, on peut en donner plusieurs (`--network velib vlille`) ; sans `--network`, il met à jour tous les réseaux.
 
 Perdu ? `velo <commande> --help` explique chaque commande en détail.
 
@@ -320,6 +320,8 @@ velo station search --network velib bastille
 velo favorites add --network velib 213688169
 velo network default velib                 # Vélib' devient le réseau utilisé sans --network
 velo network remove velib                  # retire Vélib' (ses données restent sur le disque)
+velo refresh                               # met à jour V'Lille ET Vélib'
+velo refresh --network velib               # seulement Vélib'
 ```
 
 | Commande | À quoi elle sert |
@@ -329,6 +331,7 @@ velo network remove velib                  # retire Vélib' (ses données resten
 | `velo network remove <nom>` | retire un réseau de la liste |
 | `velo network default <nom>` | choisit le réseau utilisé quand on ne tape pas `--network` |
 | `--network <nom>` | sur toutes les commandes : utiliser ce réseau, juste pour cette fois |
+| `velo refresh [--network NOM ...]` | met à jour les fichiers de **tous** les réseaux, ou seulement de ceux donnés |
 
 Le `<nom>` est un nom court qu'on tape dans les commandes (`velib`) : des minuscules, des chiffres et des tirets. Le nom affiché à l'écran est celui que le réseau publie lui-même, ou celui donné avec `--label "Vélib' Métropole"`.
 
@@ -341,4 +344,6 @@ Le `<nom>` est un nom court qu'on tape dans les commandes (`velib`) : des minusc
 - **Un réseau injoignable n'est pas ajouté.** `velo network add` télécharge les fichiers d'abord, et n'enregistre le réseau que si tout s'est bien passé.
 - **On accepte les réseaux qui ne suivent pas tout à fait le standard.** Vélib' publie une ancienne version du format (GBFS 1.0) : il n'a pas de fichier `vehicle_types`, et la date de `station_status` s'appelle `lastUpdatedOther` au lieu de `last_updated`. `gbfs.py` accepte ces deux différences au lieu de refuser tout le réseau.
 
-**Pas encore fait :** `velo refresh` ne met à jour qu'un seul réseau à la fois (celui choisi avec `--network`, ou le réseau par défaut).
+- **`velo refresh` continue même si un réseau est en panne.** Si Vélib' ne répond pas, V'Lille est quand même mis à jour : l'erreur est affichée, et le code de sortie vaut 1 pour signaler qu'il y a eu un problème. Les noms donnés à `--network` sont tous vérifiés avant de commencer : une faute de frappe donne tout de suite une erreur claire.
+
+Tests : `tests/test_networks.py` vérifie les règles une par une, et `tests/test_cli.py` lance les vraies commandes de bout en bout avec un faux Vélib', qui a les mêmes particularités que le vrai (pas de `vehicle_types`, `lastUpdatedOther`).
