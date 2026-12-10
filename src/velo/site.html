@@ -40,7 +40,11 @@ button{cursor:pointer}
 @keyframes pop{from{transform:scale(0)}60%{transform:scale(1.25)}}
 .ring-a{animation:ring 1.2s cubic-bezier(.2,.8,.2,1) both}
 @keyframes ring{from{stroke-dashoffset:var(--c)}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.rv{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){:root:not(.motion) *,:root:not(.motion) *::before,:root:not(.motion) *::after{animation:none!important;transition:none!important}:root:not(.motion){scroll-behavior:auto}:root:not(.motion) .rv{opacity:1;transform:none}}
+.motion-note{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1200;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 24px);background:#21140f;color:#fff5ea;border-radius:999px;padding:8px 8px 8px 18px;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.motion-note button{border:0;border-radius:999px;background:#ffc83d;color:#21140f;font-weight:700;padding:8px 16px;min-height:40px}
+.motion-note .no{background:transparent;color:#fff5ea;text-decoration:underline;font-weight:500}
+.motion-note[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -306,6 +310,8 @@ button{cursor:pointer}
   </div>
 </footer>
 
+<div class="motion-note" id="motionNote" role="region" aria-label="Animations" hidden><span>Ton appareil a coupé les animations.</span><button type="button" id="motionOn">Activer les animations</button><button type="button" class="no" id="motionNo">Non merci</button></div>
+<script>try{if(localStorage.getItem("velo-motion")==="on")document.documentElement.classList.add("motion")}catch(e){}</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
@@ -384,7 +390,15 @@ async function load(){
 }
 
 /* ---------- apparitions au défilement ---------- */
-const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const askedLess=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let still=askedLess&&!document.documentElement.classList.contains("motion");
+{let pref=null;try{pref=localStorage.getItem("velo-motion")}catch(e){}
+ if(askedLess&&!pref)$("motionNote").hidden=false;
+ $("motionOn").addEventListener("click",()=>{try{localStorage.setItem("velo-motion","on")}catch(e){}
+   document.documentElement.classList.add("motion");still=false;$("motionNote").hidden=true;
+   document.querySelectorAll(".w,.bld,#belfry").forEach(el=>{el.style.animation="none";void el.getBoundingClientRect();el.style.animation=""});
+   termSeen=false;dotsFor="";if(data){drawMap();renderTerm(true)}});
+ $("motionNo").addEventListener("click",()=>{try{localStorage.setItem("velo-motion","off")}catch(e){}$("motionNote").hidden=true})}
 const io="IntersectionObserver" in window?new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const el=e.target;el.classList.add("in");io.unobserve(el);
   el.querySelectorAll("[data-w]").forEach(b=>{b.style.width=b.dataset.w});
   el.querySelectorAll("[data-n]").forEach(n=>count(n,+n.dataset.n))}},{threshold:.15,rootMargin:"0px 0px -8% 0px"}):null;
