@@ -3,333 +3,492 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vélo</title>
-<meta name="claude:search" content="Site de l'outil Vélo pour suivre en direct un réseau de vélos en libre-service. Un grand bandeau rouge donne les chiffres du réseau, une carte montre chaque station en couleur selon son état, avec une fiche détaillée, une liste avec recherche, les alertes et les favoris. Style appli de mobilité urbaine, rouge et blanc.">
+<title>Vélo, la ville en roue libre</title>
+<meta name="claude:search" content="Site vitrine et tableau de bord de Vélo, un outil qui suit en direct les vélos en libre-service de V'Lille et Vélib'. Grand bandeau illustré d'une ville flamande au ciel rouge avec un cycliste qui passe, chiffres animés, carte des stations, cartes de stations triables, alertes colorées, commandes du terminal et favoris. Style affiche urbaine, rouge, crème et jaune.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-/* Site de Vélo, servi par « velo serve » (voir web.py). Une seule page, qui lit /api/...
-   VOICE   appli de mobilité urbaine : directe, lisible d'un coup d'oeil
-   IDEA    le panneau d'information d'une station de vélos en libre-service
-   PICTURE la carte du réseau en grand, fiche et filtres posés dessus
-   COLOUR  rouge signal #d7141f en grands aplats, blanc, encre ; vert, rouge, orange, gris pour les états
-   TYPE    Barlow Condensed (titres, chiffres) + Barlow (texte) */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#141619,#eef0f2);--soft:light-dark(#5b616a,#a2a8b0);--line:light-dark(#e4e6e9,#2a2d31);--panel:light-dark(#f3f4f5,#1a1c1f);--card:light-dark(#ffffff,#1f2125);
---red:#d7141f;--red2:#a80d16;--shadow:0 10px 30px rgba(10,12,16,.14)}
+/* Site de Vélo, servi par « velo serve » (voir web.py). Il lit les données sur /api/... ;
+   ouvert sans le service (fichier seul), il affiche des données d'exemple.
+   VOICE  affiche de ville : fière, joyeuse, lisible de loin
+   IDEA   une affiche touristique de Lille croisée avec la signalétique des stations V'Lille
+   PICTURE la ville en pignons flamands sous un ciel rouge, un cycliste qui traverse
+   COLOUR rouge V'Lille, crème papier, encre brune, jaune soleil ; vert/rose/orange/gris pour les états
+   TYPE   Big Shoulders Display (signalétique) + DM Sans (texte) + JetBrains Mono (terminal)
+   LAYOUT bandeau illustré plein écran, chiffres qui chevauchent, puis bandes alternées crème / rouge / encre */
+:root{color-scheme:light dark;--red:#e0101e;--red2:#b30a16;--sun:#ffc83d;--cream:light-dark(#fff5ea,#1a1212);--paper:light-dark(#ffffff,#241a1a);--ink:light-dark(#21140f,#f7ece2);--soft:light-dark(#6e5a50,#c2ada2);--line:light-dark(#efdccb,#3a2b28);
+--ok:#16a05a;--empty:#e0101e;--low_bikes:#ff6f91;--full:#ff8a00;--low_docks:#f5b800;--out:#8b8580;--disp:"Big Shoulders Display",Impact,"Arial Narrow",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:16px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1;margin:0;letter-spacing:-.01em}
-h2{font-size:clamp(30px,3.6vw,40px);font-weight:800}
-.wrap{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px)}
-.band{padding-block:clamp(32px,4.5vw,64px)}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--cream);color:var(--ink);font:17px/1.6 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:var(--disp);font-weight:900;line-height:.92;letter-spacing:.005em;margin:0;text-transform:none}
+h2{font-size:clamp(44px,7vw,92px)}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(4vw,18px)}
+.band{padding-block:clamp(56px,8vw,120px)}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.hint{color:var(--soft);margin:0}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:6px}
+.soft{color:var(--soft)}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
-.badge{display:inline-flex;align-items:center;gap:6px;color:#fff;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:700}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 
 <style>
-.hero{background:var(--red);color:#fff;position:relative;overflow:hidden}
-.hero::after{content:"";position:absolute;right:-8%;bottom:-55%;width:min(70vw,780px);aspect-ratio:1;border-radius:50%;border:clamp(40px,6vw,90px) solid rgba(255,255,255,.07);pointer-events:none}
-.bar1{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;min-height:64px;position:relative;z-index:1}
-.logo{display:flex;align-items:center;gap:10px;font:800 28px "Barlow Condensed",sans-serif;color:#fff;text-decoration:none}
-.nav{display:flex;flex-wrap:wrap;gap:2px 20px;margin-left:auto}
-.nav a{color:#fff;text-decoration:none;font-weight:600;opacity:.9;padding:6px 0;border-bottom:2px solid transparent}
-.nav a:hover{opacity:1;border-color:#fff}
-.heroin{position:relative;z-index:1;padding:clamp(18px,3vw,40px) 0 clamp(28px,4vw,52px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px 48px;align-items:end}
-.live{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;background:rgba(0,0,0,.18);border-radius:999px;padding:5px 14px}
-.pulse{width:9px;height:9px;border-radius:50%;background:#7dff9a;box-shadow:0 0 0 0 rgba(125,255,154,.7);animation:p 2s infinite}
-@keyframes p{70%{box-shadow:0 0 0 9px rgba(125,255,154,0)}100%{box-shadow:0 0 0 0 rgba(125,255,154,0)}}
-.hero h1{font-size:clamp(52px,8vw,104px);font-weight:800;margin:14px 0 10px;text-wrap:balance}
-.when{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;font-size:15px;opacity:.95;margin:0}
-.link{border:0;background:none;padding:0;color:#fff;text-decoration:underline;font-weight:700}
-.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.tab{border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:8px 18px;min-height:44px;font-weight:700}
-.tab:hover{border-color:#fff}
-.tab[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
-.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.fig{background:rgba(255,255,255,.12);border-radius:16px;padding:16px 18px}
-.fig .num{font-size:clamp(40px,5vw,60px);font-weight:800;white-space:nowrap}
-.fig span{display:block;font-size:15px;font-weight:600;opacity:.92;margin-top:4px}
-.gauge{grid-column:1/-1;background:#fff;color:#141619;border-radius:16px;padding:16px 18px}
-.gauge .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.gauge .num{font-size:44px;font-weight:800;color:var(--red)}
-.gtrack{height:14px;border-radius:7px;background:#f1d3d5;overflow:hidden;margin-top:10px}
-.gtrack i{display:block;height:100%;background:var(--red);border-radius:7px;transition:width .6s}
-.msg{position:relative;z-index:1;margin:0 0 22px;padding:12px 16px;border-radius:12px;background:#fff;color:var(--red2);font-weight:600}
-.msg[hidden]{display:none}
-@media(max-width:880px){.heroin{grid-template-columns:1fr}}
+.nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;width:min(1240px,calc(100% - 24px));display:flex;align-items:center;gap:12px;padding:8px 10px 8px 18px;border-radius:999px;background:rgba(255,245,234,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(60,10,0,.14);color:#21140f;transition:transform .3s}
+.nav.hide{transform:translate(-50%,-120%)}
+.brand{display:flex;align-items:center;gap:8px;font:900 30px/1 var(--disp);color:var(--red);text-decoration:none}
+.links{display:flex;gap:4px;margin-left:auto}
+.links a{color:#21140f;text-decoration:none;font-weight:700;font-size:15px;padding:9px 14px;border-radius:999px}
+.links a:hover{background:#ffe3d3}
+.cta{background:var(--red);color:#fff!important}
+.cta:hover{background:var(--red2)!important}
+@media(max-width:760px){.links a:not(.cta){display:none}}
 </style>
-<header class="hero">
-  <div class="wrap">
-    <div class="bar1">
-      <a class="logo" href="#carte" aria-label="Vélo, accueil">
-        <svg width="38" height="24" viewBox="0 0 34 22" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="15" r="5.5"/><circle cx="27" cy="15" r="5.5"/><path d="M7 15 13 5h11l3 10M13 5l5 10h9M11 3h5"/></g></svg>
-        Vélo
-      </a>
-      <nav class="nav" aria-label="Sections"><a href="#carte">Carte</a><a href="#stations">Stations</a><a href="#alertes">Alertes</a><a href="#favoris">Favoris</a></nav>
+<nav class="nav" id="nav" aria-label="Navigation">
+  <a class="brand" href="#top"><svg width="40" height="26" viewBox="0 0 40 26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="18" r="6"/><circle cx="32" cy="18" r="6"/><path d="M8 18 15 7h12l5 11M15 7l6 11h11M13 3h6"/></g></svg>Vélo</a>
+  <div class="links"><a href="#carte">Carte</a><a href="#stations">Stations</a><a href="#alertes">Alertes</a><a href="#terminal">Terminal</a><a class="cta" href="#carte">Trouver un vélo</a></div>
+</nav>
+
+<style>
+.hero{position:relative;background:linear-gradient(180deg,#ff3a3a 0%,var(--red) 38%,#c40c19 100%);color:#fff;overflow:hidden;padding-top:118px}
+.hero-txt{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.live{display:inline-flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:999px;padding:6px 16px 6px 12px;font-weight:700;font-size:15px}
+.pulse{width:10px;height:10px;border-radius:50%;background:#7dffad;animation:pl 1.8s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(125,255,173,.8)}80%,100%{box-shadow:0 0 0 12px rgba(125,255,173,0)}}
+.hero h1{font-size:clamp(56px,9vw,140px);margin:18px 0 0;text-shadow:0 4px 0 rgba(0,0,0,.12)}
+.hero h1 em{font-style:normal;color:var(--sun)}
+.lead{font-size:clamp(18px,1.6vw,21px);max-width:34ch;margin:0 0 6px;opacity:.95}
+.nets{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.net{border:2px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:999px;padding:10px 20px;min-height:46px;font-weight:700}
+.net:hover{background:rgba(255,255,255,.12)}
+.net[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
+.when{font-size:14px;opacity:.9;margin-top:12px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.when button{border:0;background:none;color:#fff;text-decoration:underline;font-weight:700;padding:0}
+.scene{position:relative;z-index:1;display:block;width:100%;height:clamp(200px,26vw,360px);margin-top:clamp(10px,2vw,28px)}
+.rider{animation:ride 22s linear infinite}
+@keyframes ride{from{transform:translateX(-160px)}to{transform:translateX(1600px)}}
+.wheel{animation:spin .7s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cloud{animation:drift 60s linear infinite}
+@keyframes drift{from{transform:translateX(-200px)}to{transform:translateX(1600px)}}
+@media(max-width:820px){.hero-txt{grid-template-columns:1fr}.hero{padding-top:100px}}
+</style>
+<header class="hero" id="top">
+  <div class="wrap hero-txt">
+    <div>
+      <span class="live"><span class="pulse" aria-hidden="true"></span><span id="liveTxt">En direct</span></span>
+      <h1><span id="netTitle">Lille</span> roule.<br><em>Vélo</em> te dit où.</h1>
     </div>
-    <div class="heroin">
-      <div>
-        <span class="live"><span class="pulse" aria-hidden="true"></span>En direct</span>
-        <h1 id="netName">Vélo</h1>
-        <p class="when"><span id="when">Chargement des données…</span><span id="next"></span><button class="link" id="reload" type="button">Actualiser</button></p>
-        <div class="tabs" role="group" aria-label="Réseau" id="tabs"></div>
-      </div>
-      <div class="figs" id="figs" aria-live="polite"></div>
+    <div>
+      <p class="lead">Les vélos et les places libres de chaque station, mis à jour chaque minute, sur une carte, dans une liste ou dans ton terminal.</p>
+      <div class="nets" role="group" aria-label="Réseau" id="nets"></div>
+      <p class="when"><span id="when">Chargement…</span><span id="next"></span><button type="button" id="reload">Actualiser</button></p>
     </div>
-    <p class="msg" id="msg" role="alert" hidden></p>
   </div>
+  <svg class="scene" id="scene" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a6e"/><stop offset="1" stop-color="#f2463f"/></linearGradient>
+      <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f0812"/><stop offset="1" stop-color="#6e0610"/></linearGradient>
+    </defs>
+    <circle cx="1180" cy="120" r="78" fill="#ffc83d"/>
+    <circle cx="1180" cy="120" r="104" fill="#ffc83d" opacity=".18"/>
+    <g class="cloud" fill="#fff" opacity=".22"><ellipse cx="120" cy="70" rx="80" ry="18"/><ellipse cx="170" cy="58" rx="46" ry="20"/></g>
+    <g class="cloud" fill="#fff" opacity=".16" style="animation-delay:-30s"><ellipse cx="60" cy="140" rx="70" ry="14"/><ellipse cx="100" cy="130" rx="38" ry="16"/></g>
+    <g id="far" fill="url(#g1)"></g>
+    <g id="belfry"></g>
+    <g id="mid"></g>
+    <rect x="0" y="372" width="1440" height="48" fill="#3a0a0c"/>
+    <g stroke="#ffc83d" stroke-width="4" stroke-dasharray="26 22" opacity=".7"><line x1="0" y1="396" x2="1440" y2="396"/></g>
+    <g class="rider">
+      <g transform="translate(0,306)">
+        <circle class="wheel" cx="22" cy="50" r="20" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="6 4"/>
+        <circle class="wheel" cx="92" cy="50" r="20" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="6 4"/>
+        <path d="M22 50 44 20h34l14 30M44 20l18 30h30M40 14h14M78 20l-4-10h12" fill="none" stroke="#ffc83d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M58 22 52 -6 76 -18 84 12" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M76 -18 92 0" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="78" cy="-34" r="11" fill="#fff"/>
+        <path d="M66 -40a13 12 0 0 1 25 2z" fill="#ffc83d"/>
+      </g>
+    </g>
+  </svg>
 </header>
 
 <style>
-.mapzone{position:relative;border-radius:22px;overflow:hidden;background:var(--panel);box-shadow:var(--shadow)}
-#map{height:min(74vh,660px);min-height:420px;z-index:0;background:var(--panel)}
-#map svg.plan{width:100%;height:100%;display:block}
-.over{position:absolute;z-index:500;pointer-events:none;inset:16px}
-.over>*{pointer-events:auto}
-.filters{display:flex;flex-wrap:wrap;gap:8px;max-width:calc(100% - 380px)}
-.chip{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--card);border-radius:999px;padding:8px 14px;min-height:42px;font-size:15px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.14)}
-.chip b{color:var(--soft);font-weight:600}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.chip[aria-pressed=true] b{color:inherit;opacity:.7}
-.card{position:absolute;top:0;right:0;width:340px;max-height:100%;overflow:auto;background:var(--card);border-radius:18px;padding:20px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px}
-.card h3{font-size:34px;font-weight:800;padding-right:36px}
-.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.kv div{background:var(--panel);border-radius:12px;padding:12px}
-.kv .num{font-size:40px;font-weight:800}
-.kv span{display:block;color:var(--soft);font-size:14px;margin-top:2px}
-.split{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line)}
-.split i{display:block;height:100%}
-.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;font-size:14px}
-.legend div{display:flex;gap:8px;align-items:center}
-.btn{border:2px solid var(--ink);background:var(--card);border-radius:12px;min-height:46px;padding:8px 16px;font-weight:700}
-.btn.on{background:var(--ink);color:var(--bg)}
-.close{position:absolute;top:12px;right:12px;border:0;background:var(--panel);border-radius:50%;width:36px;height:36px;font-size:20px;line-height:1}
-@media(max-width:860px){.mapzone{display:flex;flex-direction:column}.over{display:contents}.filters{order:-1;max-width:none;padding:12px 12px 4px}.card{position:relative;width:auto;margin:12px;box-shadow:none;border:1px solid var(--line)}#map{height:56vh;min-height:340px}}
-.leaflet-container{font-family:Barlow,sans-serif}
+.stats{position:relative;z-index:3;margin-top:-56px}
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.stat{background:var(--paper);border-radius:24px;padding:22px 24px;box-shadow:0 14px 40px rgba(80,20,0,.14);transition:transform .25s}
+.stat:hover{transform:translateY(-4px) rotate(-.4deg)}
+.stat .big{font-size:clamp(48px,5.4vw,76px);color:var(--red)}
+.stat b{display:block;font-size:16px;margin-top:6px}
+.stat small{color:var(--soft);font-size:14px}
+.fillcard{display:flex;align-items:center;gap:18px}
+.donut{width:96px;height:96px;flex:none}
+@media(max-width:900px){.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.fillcard{grid-column:span 2}}
+@media(max-width:420px){.stat{padding:18px}.donut{width:72px;height:72px}}
+</style>
+<section class="stats" aria-label="Chiffres du réseau">
+  <div class="wrap sgrid" id="stats"></div>
+  <p class="wrap soft" id="sample" style="font-size:14px;margin-top:14px" hidden>Aperçu avec des données d'exemple. Lancé avec « velo serve », le site affiche les vraies données du réseau et une vraie carte.</p>
+</section>
+
+<style>
+.headrow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px;margin-bottom:28px}
+.headrow p{max-width:42ch;margin:0}
+.mapbox{position:relative;border-radius:32px;overflow:hidden;background:#2a1715;box-shadow:0 20px 60px rgba(80,20,0,.22)}
+#map{height:min(76vh,680px);min-height:440px;z-index:0;background:#2a1715}
+#map svg{display:block;width:100%;height:100%}
+.ov{position:absolute;inset:18px;z-index:500;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.ov>*{pointer-events:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;max-width:620px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:9px 15px;min-height:44px;background:var(--paper);font-weight:700;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s}
+.chip:hover{transform:translateY(-2px)}
+.chip i{font-style:normal;color:var(--soft);font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--cream)}
+.chip[aria-pressed=true] i{color:inherit;opacity:.7}
+.sheet{width:350px;max-height:100%;overflow:auto;background:var(--paper);border-radius:26px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.3);position:relative}
+.sheet h3{font-size:44px;padding-right:40px}
+.x{position:absolute;top:14px;right:14px;width:38px;height:38px;border:0;border-radius:50%;background:var(--cream);font-size:22px;line-height:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;color:#fff}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.two div{background:var(--cream);border-radius:18px;padding:14px}
+.two .big{font-size:56px}
+.two span{display:block;color:var(--soft);font-size:14px}
+.bar{height:16px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:8px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.fav{width:100%;margin-top:16px;border:0;border-radius:16px;min-height:52px;font-weight:700;background:var(--red);color:#fff;font-size:16px}
+.fav.on{background:var(--ink);color:var(--cream)}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;font-size:15px}
+.legend div{display:flex;align-items:center;gap:8px}
+@media(max-width:900px){.mapbox{display:flex;flex-direction:column;background:var(--paper)}.ov{display:contents}.chips{order:-1;padding:14px 14px 6px;max-width:none}.chip{box-shadow:none;background:var(--cream)}.sheet{width:auto;margin:14px;box-shadow:none;background:var(--cream)}.sheet .two div{background:var(--paper)}#map{height:58vh;min-height:360px}}
+.leaflet-container{font-family:"DM Sans",sans-serif}
 </style>
 <section class="band" id="carte">
   <div class="wrap">
-    <div class="mapzone">
+    <div class="headrow"><h2>La carte,<br>en direct.</h2><p class="soft">Chaque point est une station. Sa couleur dit s'il reste des vélos à prendre et des places pour rendre. Touche-la pour tout savoir.</p></div>
+    <div class="mapbox">
       <div id="map" role="region" aria-label="Carte des stations"></div>
-      <div class="over">
-        <div class="filters" role="group" aria-label="Filtrer la carte" id="filters"></div>
-        <aside class="card" id="card" aria-live="polite"></aside>
-      </div>
+      <div class="ov"><div class="chips" id="chips" role="group" aria-label="Filtrer"></div><aside class="sheet" id="sheet" aria-live="polite"></aside></div>
     </div>
   </div>
 </section>
 
 <style>
-.head2{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:20px}
-.search{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:14px;padding:0 14px;min-height:50px;background:var(--card);width:min(100%,400px)}
-.search:focus-within{border-color:var(--ink)}
-.search input{border:0;background:transparent;outline:0;font-size:17px;width:100%;min-height:46px}
-.list{display:grid;border-top:2px solid var(--ink)}
-.st{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(120px,240px) 92px;gap:14px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer}
-.st:hover{background:var(--panel)}
-.st .nm{font-weight:600;font-size:17px}
-.st .nm small{display:block;color:var(--soft);font-weight:500;font-size:13px}
-.st .cnt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
-.st .cnt b{font:800 22px "Barlow Condensed",sans-serif}
-.star{border:0;background:none;font-size:22px;line-height:1;width:40px;height:40px;border-radius:50%;color:var(--soft)}
-.star:hover{background:var(--panel)}
-.star[aria-pressed=true]{color:#d98200}
-.more{margin-top:18px}
-@media(max-width:600px){.st{grid-template-columns:36px minmax(0,1fr) 78px}.st .split{grid-column:2/-1;grid-row:2}}
+.rouge{background:var(--red);color:#fff}
+.rouge .soft{color:#ffd9d4}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.search{flex:1 1 300px;display:flex;align-items:center;gap:10px;background:#fff;color:#21140f;border-radius:999px;padding:0 20px;min-height:56px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.search input{border:0;outline:0;background:transparent;width:100%;font-size:17px;min-height:52px;color:#21140f}
+.sort{display:flex;gap:6px;flex-wrap:wrap}
+.sort button{border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:999px;padding:10px 16px;min-height:46px;font-weight:700}
+.sort button[aria-pressed=true]{background:#fff;color:var(--red);border-color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{position:relative;background:#fff;color:#21140f;border-radius:24px;padding:18px 18px 16px;cursor:pointer;border:0;text-align:left;transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column;gap:10px}
+.card:hover{transform:translateY(-5px) rotate(.3deg);box-shadow:0 16px 34px rgba(60,0,0,.3)}
+.card .nm{font:800 28px/1 var(--disp);padding-right:36px}
+.card .meta{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;color:#6e5a50}
+.card .meta b{font:900 34px/1 var(--disp);color:#21140f}
+.card .star{position:absolute;top:12px;right:12px;width:38px;height:38px;border:0;border-radius:50%;background:#fff5ea;font-size:20px;color:#b9a395}
+.card .star[aria-pressed=true]{color:#ff8a00}
+.card .bar{background:#f3e3d6}
+.more{margin:26px auto 0;display:block;border:0;border-radius:999px;background:#fff;color:var(--red);font-weight:700;padding:14px 26px;min-height:52px}
+.empty{background:rgba(255,255,255,.12);border-radius:24px;padding:28px;font-size:18px}
 </style>
-<section class="band" id="stations" style="padding-top:0">
+<section class="band rouge" id="stations">
   <div class="wrap">
-    <div class="head2">
-      <h2>Toutes les stations <span class="hint" id="count" style="font:600 20px Barlow,sans-serif"></span></h2>
-      <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g></svg><input id="q" type="search" placeholder="Chercher une station ou un numéro" aria-label="Chercher une station"></label>
+    <div class="headrow"><h2>Toutes les<br>stations.</h2><p class="soft" id="stCount"></p></div>
+    <div class="tools">
+      <label class="search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g></svg><input id="q" type="search" placeholder="Une station, un quartier, un numéro…" aria-label="Chercher une station"></label>
+      <div class="sort" role="group" aria-label="Trier" id="sort"></div>
     </div>
-    <div class="list" id="rows"></div>
-    <button class="btn more" id="more" type="button" hidden>Voir plus</button>
+    <div class="cards" id="cards"></div>
+    <button class="more" id="more" type="button" hidden>Voir plus de stations</button>
   </div>
 </section>
 
 <style>
-.alerts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
-.al{border-radius:18px;padding:18px 20px;background:var(--card)}
-.al h3{display:flex;justify-content:space-between;align-items:baseline;font-size:26px;font-weight:800;margin-bottom:10px}
-.al h3 .num{font-size:44px}
+.alerts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.al{background:var(--paper);border-radius:28px;padding:24px;position:relative;overflow:hidden}
+.al::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:var(--c)}
+.al .big{font-size:96px;color:var(--c)}
+.al h3{font-size:34px;margin:4px 0 14px}
 .al ul{list-style:none;margin:0;padding:0}
-.al li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.al li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
 .al li:hover{color:var(--red)}
 .al li span:last-child{color:var(--soft);white-space:nowrap}
-@media(max-width:820px){.alerts{grid-template-columns:1fr}}
+@media(max-width:900px){.alerts{grid-template-columns:1fr}}
 </style>
-<section class="band" id="alertes" style="background:var(--panel)">
+<section class="band" id="alertes">
   <div class="wrap">
-    <h2>Alertes</h2>
-    <p class="hint" style="margin-top:8px" id="seuils"></p>
+    <div class="headrow"><h2>Les alertes.</h2><p class="soft" id="seuils"></p></div>
     <div class="alerts" id="alerts"></div>
   </div>
 </section>
 
 <style>
-.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:20px}
-.fav{border:0;border-radius:18px;padding:18px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;cursor:pointer;background:var(--panel);text-align:left}
-.fav:hover{outline:2px solid var(--ink)}
-.fav b{display:block;font:800 22px "Barlow Condensed",sans-serif}
-.ring{width:64px;height:64px}
-.emptyfav{border:2px dashed var(--line);border-radius:18px;padding:24px;color:var(--soft)}
-.foot{background:#141619;color:#eef0f2;padding:28px 0;font-size:14px}
-.foot a{color:inherit}
-.foot .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+.term{background:#21140f;color:#f7ece2}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:32px 56px;align-items:center}
+.term h2 em{font-style:normal;color:var(--sun)}
+.term p{color:#d6c4b8;max-width:40ch}
+.win{background:#120a08;border-radius:22px;box-shadow:0 30px 70px rgba(0,0,0,.5);overflow:hidden}
+.bar3{display:flex;gap:8px;padding:14px 16px;background:#2c1c18}
+.bar3 i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.bar3 i:nth-child(2){background:#febc2e}.bar3 i:nth-child(3){background:#28c840}
+.code{font:500 15px/1.7 "JetBrains Mono",ui-monospace,monospace;padding:20px 22px;overflow-x:auto;white-space:pre;min-height:300px}
+.code .p{color:var(--sun)}.code .c{color:#8f7b70}.code .g{color:#5fe39a}.code .r{color:#ff7b86}
+.caret{display:inline-block;width:9px;height:18px;background:#f7ece2;vertical-align:-3px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.cmds{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.cmds button{border:2px solid #4a3530;background:transparent;color:#f7ece2;border-radius:999px;padding:9px 15px;min-height:44px;font:500 14px "JetBrains Mono",monospace}
+.cmds button[aria-pressed=true]{border-color:var(--sun);color:var(--sun)}
+@media(max-width:900px){.tgrid{grid-template-columns:1fr}.code{font-size:13px}}
+</style>
+<section class="band term" id="terminal">
+  <div class="wrap tgrid">
+    <div>
+      <h2>Aussi dans<br>ton <em>terminal.</em></h2>
+      <p>Le site lit exactement les mêmes données que l'outil en ligne de commande. Une commande, une réponse claire, même sans navigateur.</p>
+      <div class="cmds" id="cmds" role="group" aria-label="Choisir une commande"></div>
+    </div>
+    <div class="win"><div class="bar3"><i></i><i></i><i></i></div><div class="code" id="code" aria-live="polite"></div></div>
+  </div>
+</section>
+
+<style>
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.fv{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:center;background:var(--paper);border-radius:26px;padding:18px;border:0;text-align:left;cursor:pointer;transition:transform .2s}
+.fv:hover{transform:translateY(-4px)}
+.fv b{display:block;font:800 30px/1 var(--disp)}
+.nofav{border:3px dashed var(--line);border-radius:28px;padding:34px;font-size:18px;color:var(--soft);text-align:center}
+.foot{background:var(--red);color:#fff;padding:56px 0 36px;overflow:hidden}
+.foot .big{font-size:clamp(90px,22vw,320px);line-height:.8;opacity:.95}
+.foot .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 30px;margin-top:24px;font-size:15px}
+.foot a{color:#fff}
 </style>
 <section class="band" id="favoris">
   <div class="wrap">
-    <h2>Mes favoris</h2>
-    <p class="hint" style="margin-top:8px">Les mêmes favoris que la commande <code>velo favorites</code>.</p>
+    <div class="headrow"><h2>Mes favoris.</h2><p class="soft">Les mêmes que <code>velo favorites</code> : ajoute une station avec ☆ et elle t'attend ici.</p></div>
     <div class="favs" id="favs"></div>
   </div>
 </section>
 
-<footer class="foot"><div class="wrap"><span><b>Vélo</b> · projet de Langage interprété, ISEN Lille</span><span>Données GBFS publiées par chaque réseau · Fond de carte © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></span></div></footer>
+<footer class="foot">
+  <div class="wrap">
+    <div class="big">Vélo.</div>
+    <div class="row"><span>Projet de Langage interprété, ISEN Lille</span><span>Données GBFS publiées par chaque réseau · Carte © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></span></div>
+  </div>
+</footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const HEX={ok:"#2f8a3b",empty:"#d7141f",low_bikes:"#f2777d",full:"#d98200",low_docks:"#f0b94a",out:"#8a9097"};
-const LABEL={ok:"En service",empty:"Vide",low_bikes:"Presque vide",full:"Pleine",low_docks:"Presque pleine",out:"Hors service"};
-const GROUPS=[["all","Toutes",null],["ok","En service",["ok"]],["bikes","Peu de vélos",["empty","low_bikes"]],["docks","Peu de places",["full","low_docks"]],["out","Hors service",["out"]]];
-const PAGE=40,REFRESH=60;
+/* ---------- données : le vrai service (velo serve) ou, à défaut, des exemples ---------- */
+const DEMO={
+vlille:["V'Lille","Lille",[["1","Gare Lille Flandres",50.6366,3.0700,12,8,1],["2","Gare Lille Europe",50.6392,3.0756,0,24,1],["3","Rihour",50.6365,3.0605,9,11,1],["4","République Beaux-Arts",50.6317,3.0618,2,17,1],["5","Solférino",50.6293,3.0559,15,5,1],["6","Vauban",50.6371,3.0482,20,0,1],["7","Porte de Douai",50.6206,3.0732,6,14,1],["8","Lille Grand Palais",50.6327,3.0767,4,0,0],["9","Mairie de Lille",50.6283,3.0703,8,12,1],["10","Citadelle",50.6411,3.0445,1,19,1],["11","Wazemmes",50.6249,3.0496,0,20,1],["12","Palais Rameau",50.6346,3.0512,11,9,1],["13","Gambetta",50.6254,3.0580,7,13,1],["14","Euralille",50.6375,3.0735,18,6,1],["15","Opéra",50.6385,3.0641,5,15,1],["16","Vieux-Lille",50.6418,3.0627,22,1,1],["17","Saint-Maurice",50.6365,3.0870,10,10,1],["18","Moulins",50.6222,3.0660,3,15,0],["19","Fives",50.6331,3.0915,14,6,1],["20","Bois Blancs",50.6335,3.0340,9,7,1],["21","Lille Sud",50.6150,3.0555,0,16,1],["22","Cormontaigne",50.6262,3.0425,13,7,1],["23","Jean Macé",50.6295,3.0690,6,10,1],["24","Grand Place",50.6370,3.0633,16,4,1],["25","Saint-Sauveur",50.6304,3.0732,2,18,1],["26","Hôpital Saint-Vincent",50.6339,3.0818,11,5,1],["27","Liberté",50.6337,3.0573,9,9,1],["28","Port de Lille",50.6302,3.0398,5,11,1]]],
+velib:["Vélib' Métropole","Paris",[["16107","Châtelet",48.8584,2.3470,14,12,1],["11104","Bastille",48.8531,2.3691,0,30,1],["11042","République",48.8674,2.3636,21,3,1],["12109","Gare de Lyon",48.8443,2.3744,6,26,1],["9020","Opéra",48.8708,2.3318,17,0,1],["1013","Louvre",48.8606,2.3376,9,15,1],["5110","Saint-Michel",48.8534,2.3442,2,22,1],["10013","Gare du Nord",48.8809,2.3553,25,1,1],["14014","Montparnasse",48.8421,2.3209,11,19,1],["13007","Place d'Italie",48.8310,2.3557,8,16,1],["12001","Nation",48.8484,2.3958,0,0,0],["16001","Trocadéro",48.8616,2.2893,13,9,1],["4021","Hôtel de Ville",48.8566,2.3522,7,17,1],["1002","Les Halles",48.8620,2.3470,19,5,1],["18003","Pigalle",48.8820,2.3378,4,20,1],["20012","Belleville",48.8720,2.3770,1,23,1],["14111","Denfert-Rochereau",48.8339,2.3324,15,7,1],["8004","Concorde",48.8656,2.3212,10,14,1]]]};
+const demoFav={vlille:new Set(["1","24","17"]),velib:new Set(["16107"])};
+const LOW=2;
+const stateOf=(b,d,o)=>!o?"out":b===0?"empty":d===0?"full":b<=LOW?"low_bikes":d<=LOW?"low_docks":"ok";
+async function demoApi(path){
+  const u=new URL(path,"http://x"),k=u.searchParams.get("network")||"vlille";
+  if(u.pathname==="/api/networks")return Object.entries(DEMO).map(([key,v],i)=>({key,name:v[0],default:i===0}));
+  if(u.pathname.startsWith("/api/favorites/")){const id=u.searchParams.get("id");u.pathname.endsWith("add")?demoFav[k].add(id):demoFav[k].delete(id);return{}}
+  const [name,,st]=DEMO[k];
+  const s=st.map(([id,n,la,lo,b,d,o])=>({id,name:n,lat:la,lon:lo,bikes:b,docks:d,in_service:!!o,state:stateOf(b,d,o),favorite:demoFav[k].has(id)}));
+  const ins=s.filter(x=>x.in_service),B=ins.reduce((a,x)=>a+x.bikes,0),D=ins.reduce((a,x)=>a+x.docks,0);
+  return{network:{key:k,name},updated:new Date().toISOString(),low_bikes:LOW,low_docks:LOW,summary:{total:s.length,in_service:ins.length,out_of_service:s.length-ins.length,empty:ins.filter(x=>x.bikes===0).length,full:ins.filter(x=>x.docks===0).length,bikes:B,docks:D,fill_rate:Math.round(B/(B+D)*100)},stations:s};
+}
+let demo=false;
+async function api(path,opts){
+  if(!demo){try{const r=await fetch(path,opts);let b={};try{b=await r.json()}catch(e){throw new Error("pas de service")}if(!r.ok)throw Object.assign(new Error(b.error||"Erreur "+r.status),{real:true});return b}
+    catch(e){if(e.real)throw e;demo=true;$("sample").hidden=false}}
+  return demoApi(path);
+}
+
+/* ---------- outils ---------- */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const plain=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-const plural=(n,w)=>n+" "+w+(n>1?"s":"");
-let nets=[],net=null,data=null,filter="all",sel=null,q="",shown=PAGE,left=REFRESH,fitted=null;
+const pl=(n,w)=>n+" "+w+(n>1?"s":"");
+const HEX={ok:"#16a05a",empty:"#e0101e",low_bikes:"#ff6f91",full:"#ff8a00",low_docks:"#f5b800",out:"#8b8580"};
+const LAB={ok:"En service",empty:"Vide",low_bikes:"Presque vide",full:"Pleine",low_docks:"Presque pleine",out:"Hors service"};
+const GROUPS=[["all","Toutes",null],["ok","Dispo",["ok"]],["bikes","Peu de vélos",["empty","low_bikes"]],["docks","Peu de places",["full","low_docks"]],["out","Fermées",["out"]]];
+const inG=(s,g)=>{const x=GROUPS.find(G=>G[0]===g);return!x[2]||x[2].includes(s.state)};
+let nets=[],net=null,data=null,filter="all",sel=null,q="",sort="name",shown=24,left=60,fitted=null,cmd="status";
 try{net=localStorage.getItem("velo-net")}catch(e){}
+const city=()=>DEMO[net]?DEMO[net][1]:(data?data.network.name:"La ville");
 
-const API=window.VELO_API||(async(path,opts)=>{const r=await fetch(path,opts);let b={};try{b=await r.json()}catch(e){}if(!r.ok)throw new Error(b.error||("Erreur "+r.status));return b});
-const map=window.L?L.map("map",{preferCanvas:true}).setView([50.63,3.06],13):null;
-if(map)L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
-const layer=map?L.layerGroup().addTo(map):null;
+/* ---------- la scène du bandeau : façades flamandes générées ---------- */
+{
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const gable=(x,w,h,base,fill,win,wins)=>{
+    const steps=4,sw=w/(steps*2),top=base-h;let d=`M${x} ${base}V${top+steps*14}`;
+    for(let i=0;i<steps;i++)d+=`h${sw}v-14`;d+=`h${w-2*steps*sw}`;for(let i=0;i<steps;i++)d+=`v14h${sw}`;d+=`V${base}Z`;
+    let g=`<path d="${d}" fill="${fill}"/>`;
+    if(wins){const cols=Math.max(1,Math.floor(w/26)),rows=Math.max(1,Math.floor((h-60)/40));
+      for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const lit=rnd()>.55;
+        g+=`<rect x="${(x+(w-cols*26)/2+c*26+6).toFixed(1)}" y="${(top+64+r*40).toFixed(1)}" width="14" height="22" rx="7" fill="${lit?"#ffc83d":win}"/>`}}
+    return g};
+  let far="",x=-20;while(x<1460){const w=60+rnd()*70,h=120+rnd()*90;far+=gable(x,w,h,372,"url(#g1)","",false);x+=w-6}
+  $("far").innerHTML=far;
+  const bx=300;$("belfry").innerHTML=`<g fill="#a10914"><rect x="${bx}" y="120" width="54" height="252"/><rect x="${bx-8}" y="108" width="70" height="20"/><rect x="${bx+6}" y="70" width="42" height="40"/><path d="M${bx+6} 70 L${bx+27} 10 L${bx+48} 70Z"/><rect x="${bx+25}" y="0" width="4" height="12"/></g><circle cx="${bx+27}" cy="150" r="13" fill="#ffc83d"/><path d="M${bx+27} 150v-8M${bx+27} 150h6" stroke="#a10914" stroke-width="2.5"/>`;
+  let mid="";x=-30;const fills=["url(#g2)","#7d0711","#930a15"];
+  while(x<1470){const w=70+rnd()*60,h=150+rnd()*110;mid+=gable(x,w,h,374,fills[Math.floor(rnd()*3)],"#4c040a",true);x+=w+4}
+  $("mid").innerHTML=mid;
+}
 
-function showMsg(t){$("msg").textContent=t;$("msg").hidden=!t}
+/* ---------- chargement ---------- */
 async function loadNets(){
-  nets=await API("/api/networks");
+  nets=await api("/api/networks");
   if(!nets.some(n=>n.key===net))net=(nets.find(n=>n.default)||nets[0]).key;
-  $("tabs").innerHTML=nets.map(n=>`<button class="tab" type="button" aria-pressed="${n.key===net}" data-net="${esc(n.key)}">${esc(n.name)}</button>`).join("");
+  $("nets").innerHTML=nets.map(n=>`<button class="net" type="button" aria-pressed="${n.key===net}" data-net="${esc(n.key)}">${esc(n.name)}</button>`).join("");
 }
 async function load(){
-  left=REFRESH;$("when").textContent="Mise à jour…";
-  try{data=await API("/api/status?network="+encodeURIComponent(net));showMsg("")}
-  catch(e){showMsg("Impossible de lire les données : "+e.message);$("when").textContent=data?"Dernières données affichées":"Pas de données";return}
+  left=60;$("when").textContent="Mise à jour…";
+  try{data=await api("/api/status?network="+encodeURIComponent(net))}
+  catch(e){$("when").textContent="Données indisponibles : "+e.message;return}
   const d=new Date(data.updated);
-  $("when").textContent="Données de "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+", le "+d.toLocaleDateString("fr-FR",{day:"numeric",month:"long"});
+  $("when").textContent=(demo?"Exemple · ":"")+"Données de "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  $("netTitle").textContent=city();
   if(sel&&!data.stations.some(s=>s.id===sel))sel=null;
   renderAll();
 }
-const inGroup=(s,g)=>{const x=GROUPS.find(G=>G[0]===g);return!x[2]||x[2].includes(s.state)};
-const station=id=>data&&data.stations.find(s=>s.id===id);
-const split=s=>{const t=s.bikes+s.docks;if(!s.in_service||!t)return`<div class="split" aria-hidden="true"></div>`;
-  return`<div class="split" title="${plural(s.bikes,"vélo")} · ${plural(s.docks,"place")}"><i style="width:${(s.bikes/t*100).toFixed(1)}%;background:${HEX[s.state]}"></i></div>`};
 
-function renderAll(){
-  $("netName").textContent=data.network.name;document.title="Vélo · "+data.network.name;
-  const m=data.summary,alerts=m.empty+m.full+m.out_of_service;
-  $("figs").innerHTML=`<div class="fig"><div class="num">${m.bikes}</div><span>vélos disponibles</span></div>
-  <div class="fig"><div class="num">${m.docks}</div><span>places libres</span></div>
-  <div class="fig"><div class="num">${m.in_service}<small style="font-size:.5em;opacity:.8"> / ${m.total}</small></div><span>stations en service</span></div>
-  <div class="fig"><div class="num">${alerts}</div><span>vides, pleines ou fermées</span></div>
-  <div class="gauge"><div class="row"><b>Remplissage du réseau</b><span class="num">${m.fill_rate} %</span></div><div class="gtrack"><i style="width:${m.fill_rate}%"></i></div></div>`;
-  renderFilters();drawMap();renderCard();renderList();renderAlerts();renderFavs();
+/* ---------- chiffres animés ---------- */
+function count(el,to){const from=+el.dataset.v||0;el.dataset.v=to;const t0=performance.now(),dur=900;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){el.textContent=to;return}
+  const step=t=>{const p=Math.min(1,(t-t0)/dur),e=1-(1-p)**3;el.textContent=Math.round(from+(to-from)*e);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function donut(p){const C=2*Math.PI*40;return`<svg class="donut" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="var(--line)" stroke-width="14"/><circle cx="50" cy="50" r="40" fill="none" stroke="var(--red)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(p/100*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)" style="transition:stroke-dasharray .9s"/></svg>`}
+function renderStats(){
+  const m=data.summary;
+  if(!$("stats").children.length)$("stats").innerHTML=`<div class="stat"><div class="big" id="s1">0</div><b>vélos à prendre</b><small>sur tout le réseau</small></div>
+  <div class="stat"><div class="big" id="s2">0</div><b>places pour rendre</b><small>aux bornes libres</small></div>
+  <div class="stat"><div class="big"><span id="s3">0</span><span style="font-size:.5em;color:var(--soft)"> / <span id="s3b"></span></span></div><b>stations ouvertes</b><small id="s3c"></small></div>
+  <div class="stat fillcard" id="s4"></div>`;
+  count($("s1"),m.bikes);count($("s2"),m.docks);count($("s3"),m.in_service);$("s3b").textContent=m.total;
+  $("s3c").textContent=pl(m.empty+m.full+m.out_of_service,"station")+" à éviter";
+  $("s4").innerHTML=`${donut(m.fill_rate)}<div><div class="big" style="font-size:clamp(44px,4.6vw,64px);color:var(--red)">${m.fill_rate} %</div><b>de remplissage</b><small>vélos ÷ (vélos + places)</small></div>`;
 }
-function renderFilters(){
-  $("filters").innerHTML=GROUPS.map(([k,l,st])=>{const n=data.stations.filter(s=>inGroup(s,k)).length;
-    return`<button class="chip" type="button" aria-pressed="${filter===k}" data-f="${k}">${st?`<span class="dot" style="background:${HEX[st[0]]}"></span>`:""}${l} <b>${n}</b></button>`}).join("");
+
+/* ---------- carte ---------- */
+const map=window.L?L.map("map",{preferCanvas:true,zoomControl:false}).setView([50.63,3.06],13):null;
+if(map){L.control.zoom({position:"bottomright"}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map)}
+const layer=map?L.layerGroup().addTo(map):null;
+function renderChips(){
+  $("chips").innerHTML=GROUPS.map(([k,l,st])=>`<button class="chip" type="button" aria-pressed="${filter===k}" data-f="${k}">${st?`<span class="dot" style="background:${HEX[st[0]]}"></span>`:""}${l} <i>${data.stations.filter(s=>inG(s,k)).length}</i></button>`).join("");
 }
 function drawMap(){
-  const pts=data.stations.filter(s=>s.lat!=null&&s.lon!=null&&inGroup(s,filter));
-  if(map){
-    layer.clearLayers();
+  const pts=data.stations.filter(s=>s.lat!=null&&inG(s,filter));
+  if(map){layer.clearLayers();
     for(const s of pts){const on=s.id===sel;
-      L.circleMarker([s.lat,s.lon],{radius:on?12:7,color:on?"#141619":"#fff",weight:on?3:1.6,fillColor:HEX[s.state],fillOpacity:.95})
-        .bindTooltip(esc(s.name)).on("click",()=>pick(s.id,false)).addTo(layer)}
+      L.circleMarker([s.lat,s.lon],{radius:on?14:8,color:on?"#21140f":"#fff",weight:on?4:2,fillColor:HEX[s.state],fillOpacity:1}).bindTooltip(esc(s.name)).on("click",()=>pick(s.id,false)).addTo(layer)}
     const all=data.stations.filter(s=>s.lat!=null);
-    if(fitted!==net&&all.length){map.fitBounds(all.map(s=>[s.lat,s.lon]),{padding:[40,40]});fitted=net}
-    return;
-  }
-  const box=$("map"),W=box.clientWidth,H=box.clientHeight,all=data.stations.filter(s=>s.lat!=null);
-  if(!all.length||!W){box.innerHTML='<p class="hint" style="padding:20px">Pas de position pour ces stations.</p>';return}
+    if(fitted!==net&&all.length){map.fitBounds(all.map(s=>[s.lat,s.lon]),{padding:[60,60]});fitted=net}
+    return}
+  const box=$("map"),W=box.clientWidth,H=box.clientHeight,all=data.stations.filter(s=>s.lat!=null);if(!W||!all.length)return;
   const la=all.map(s=>s.lat),lo=all.map(s=>s.lon),k=Math.cos((Math.min(...la)+Math.max(...la))/2*Math.PI/180);
-  const right=W>860?400:40,top=W>860?80:40,m=40,x0=Math.min(...lo),x1=Math.max(...lo),y0=Math.min(...la),y1=Math.max(...la);
-  const sc=Math.min((W-m-right)/((x1-x0)*k||1e-9),(H-top-m-20)/((y1-y0)||1e-9));
-  const ox=m+((W-m-right)-(x1-x0)*k*sc)/2,oy=top+((H-top-m-20)-(y1-y0)*sc)/2,X=v=>ox+(v-x0)*k*sc,Y=v=>oy+(y1-v)*sc;
-  let g="";for(let i=1;i<12;i++)g+=`<line x1="${W*i/12}" y1="0" x2="${W*i/12}" y2="${H}"/><line x1="0" y1="${H*i/12}" x2="${W}" y2="${H*i/12}"/>`;
-  box.innerHTML=`<svg class="plan" viewBox="0 0 ${W} ${H}"><g stroke="var(--line)">${g}</g>${pts.map(s=>{const on=s.id===sel;return`<circle cx="${X(s.lon).toFixed(1)}" cy="${Y(s.lat).toFixed(1)}" r="${on?13:8}" fill="${HEX[s.state]}" stroke="${on?"var(--ink)":"var(--card)"}" stroke-width="${on?3:2}" data-id="${esc(s.id)}" style="cursor:pointer"><title>${esc(s.name)}</title></circle>`}).join("")}
-  <text x="16" y="${H-16}" fill="var(--soft)" font-size="13" font-family="Barlow,sans-serif">Plan simplifié (carte indisponible)</text></svg>`;
+  const wide=W>900,L0=40,R=wide?410:40,T=wide?96:40,B=50,x0=Math.min(...lo),x1=Math.max(...lo),y0=Math.min(...la),y1=Math.max(...la);
+  const sc=Math.min((W-L0-R)/((x1-x0)*k||1e-9),(H-T-B)/((y1-y0)||1e-9)),ox=L0+((W-L0-R)-(x1-x0)*k*sc)/2,oy=T+((H-T-B)-(y1-y0)*sc)/2;
+  const X=v=>ox+(v-x0)*k*sc,Y=v=>oy+(y1-v)*sc;
+  let seed=3;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;let blocks="";
+  for(let i=0;i<60;i++){const bx=rnd()*W,by=rnd()*H,bw=30+rnd()*90,bh=24+rnd()*70;blocks+=`<rect x="${bx.toFixed(0)}" y="${by.toFixed(0)}" width="${bw.toFixed(0)}" height="${bh.toFixed(0)}" rx="10" fill="#3a221f"/>`}
+  const river=`<path d="M-20 ${H*.25} C ${W*.2} ${H*.15}, ${W*.25} ${H*.55}, ${W*.45} ${H*.6} S ${W*.8} ${H*.95}, ${W+20} ${H*.85}" fill="none" stroke="#3d5a73" stroke-width="22" stroke-linecap="round" opacity=".55"/>`;
+  const roads=`<g stroke="#4a2d29" stroke-width="7" fill="none" stroke-linecap="round"><path d="M0 ${H*.5} L${W} ${H*.42}"/><path d="M${W*.35} 0 L${W*.5} ${H}"/><path d="M${W*.1} ${H} L${W*.7} 0"/><circle cx="${W*.42}" cy="${H*.46}" r="${Math.min(W,H)*.28}"/></g>`;
+  const dots=pts.map(s=>{const on=s.id===sel,cx=X(s.lon).toFixed(1),cy=Y(s.lat).toFixed(1);
+    return`${on?`<circle cx="${cx}" cy="${cy}" r="26" fill="${HEX[s.state]}" opacity=".25"/>`:""}<circle cx="${cx}" cy="${cy}" r="${on?14:9}" fill="${HEX[s.state]}" stroke="${on?"#fff5ea":"#2a1715"}" stroke-width="${on?4:3}" data-id="${esc(s.id)}" style="cursor:pointer"><title>${esc(s.name)}</title></circle>`}).join("");
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Plan des stations">${blocks}${roads}${river}${dots}<text x="${L0}" y="${H-20}" fill="#b89a8e" font-size="13" font-family="DM Sans,sans-serif">Plan illustratif : la carte réelle s'affiche avec velo serve</text></svg>`;
 }
-function renderCard(){
-  const s=station(sel);
-  if(!s){$("card").innerHTML=`<h3>Où trouver un vélo ?</h3><p class="hint">Cliquez sur un point de la carte, ou sur une station de la liste.</p><div class="legend">${Object.keys(LABEL).map(k=>`<div><span class="dot" style="background:${HEX[k]}"></span>${LABEL[k]}</div>`).join("")}</div>`;return}
+function renderSheet(){
+  const s=data.stations.find(x=>x.id===sel);
+  if(!s){$("sheet").innerHTML=`<h3>Où est mon vélo ?</h3><p class="soft" style="margin:10px 0 0">Touche un point de la carte ou une station de la liste.</p><div class="legend">${Object.keys(LAB).map(k=>`<div><span class="dot" style="background:${HEX[k]}"></span>${LAB[k]}</div>`).join("")}</div>`;return}
   const t=s.bikes+s.docks,p=t?Math.round(s.bikes/t*100):0;
-  $("card").innerHTML=`<button class="close" type="button" data-close aria-label="Fermer la fiche">×</button><div><span class="badge" style="background:${HEX[s.state]}">${LABEL[s.state]}</span></div><h3>${esc(s.name)}</h3><p class="hint" style="margin-top:-6px">Station n° ${esc(s.id)} · ${esc(data.network.name)}</p>
-  ${s.in_service?`<div class="kv"><div><div class="num">${s.bikes}</div><span>vélos à prendre</span></div><div><div class="num">${s.docks}</div><span>places pour rendre</span></div></div>
-  <div><div style="display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin-bottom:6px"><span>Remplissage</span><b style="color:var(--ink)">${p} %</b></div>${split(s)}</div>`:`<p style="margin:0">Station fermée : on ne peut ni prendre ni rendre de vélo pour le moment.</p>`}
-  <button class="btn${s.favorite?" on":""}" type="button" data-fav="${esc(s.id)}" aria-pressed="${s.favorite}">${s.favorite?"★ Dans mes favoris":"☆ Ajouter aux favoris"}</button>`;
+  $("sheet").innerHTML=`<button class="x" type="button" data-close aria-label="Fermer">×</button><span class="pill" style="background:${HEX[s.state]}">${LAB[s.state]}</span><h3 style="margin-top:12px">${esc(s.name)}</h3><p class="soft" style="margin:6px 0 0">Station n° ${esc(s.id)} · ${esc(data.network.name)}</p>
+  ${s.in_service?`<div class="two"><div><div class="big" style="color:${HEX[s.state]}">${s.bikes}</div><span>${s.bikes>1?"vélos":"vélo"} à prendre</span></div><div><div class="big">${s.docks}</div><span>${s.docks>1?"places":"place"} pour rendre</span></div></div>
+  <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px"><span class="soft">Remplissage</span><b>${p} %</b></div><div class="bar"><i style="width:${p}%;background:${HEX[s.state]}"></i></div>`:`<p style="margin:16px 0">Fermée pour le moment : impossible de prendre ou de rendre un vélo ici.</p>`}
+  <button class="fav${s.favorite?" on":""}" type="button" data-fav="${esc(s.id)}" aria-pressed="${s.favorite}">${s.favorite?"★ Dans mes favoris":"☆ Ajouter à mes favoris"}</button>`;
 }
-function renderList(){
-  const ql=plain(q.trim()),rows=data.stations.filter(s=>!ql||plain(s.name).includes(ql)||s.id===q.trim());
-  $("count").textContent=rows.length;
-  $("rows").innerHTML=rows.length?rows.slice(0,shown).map(s=>`<div class="st" data-id="${esc(s.id)}"><button class="star" type="button" data-fav="${esc(s.id)}" aria-pressed="${s.favorite}" aria-label="Favori : ${esc(s.name)}">${s.favorite?"★":"☆"}</button>
-  <div class="nm">${esc(s.name)}<small><span class="dot" style="background:${HEX[s.state]};width:9px;height:9px"></span> ${LABEL[s.state]} · n° ${esc(s.id)}</small></div>${split(s)}
-  <div class="cnt">${s.in_service?`<b>${s.bikes}</b> vélo${s.bikes>1?"s":""}<br>${plural(s.docks,"place")}`:"fermée"}</div></div>`).join("")
-    :`<p class="hint" style="padding:18px 6px">Aucune station ne correspond à « ${esc(q)} ».</p>`;
-  $("more").hidden=rows.length<=shown;$("more").textContent="Voir plus ("+(rows.length-shown)+" autres)";
+
+/* ---------- liste de stations en cartes ---------- */
+const SORTS=[["name","A → Z"],["bikes","Le plus de vélos"],["docks","Le plus de places"]];
+function renderCards(){
+  $("sort").innerHTML=SORTS.map(([k,l])=>`<button type="button" aria-pressed="${sort===k}" data-sort="${k}">${l}</button>`).join("");
+  const ql=plain(q.trim());let rows=data.stations.filter(s=>!ql||plain(s.name).includes(ql)||s.id===q.trim());
+  rows=rows.slice().sort(sort==="name"?(a,b)=>a.name.localeCompare(b.name,"fr"):sort==="bikes"?(a,b)=>(b.in_service?b.bikes:-1)-(a.in_service?a.bikes:-1):(a,b)=>(b.in_service?b.docks:-1)-(a.in_service?a.docks:-1));
+  $("stCount").textContent=`${pl(rows.length,"station")}${ql?" trouvée"+(rows.length>1?"s":""):""} sur le réseau ${data.network.name}. Trie-les, cherche, touche-en une pour la voir sur la carte.`;
+  $("cards").innerHTML=rows.length?rows.slice(0,shown).map(s=>{const t=s.bikes+s.docks,p=s.in_service&&t?s.bikes/t*100:0;
+    return`<div class="card" data-id="${esc(s.id)}" role="button" tabindex="0"><button class="star" type="button" data-fav="${esc(s.id)}" aria-pressed="${s.favorite}" aria-label="Favori : ${esc(s.name)}">${s.favorite?"★":"☆"}</button>
+    <span class="pill" style="background:${HEX[s.state]};align-self:flex-start">${LAB[s.state]}</span><div class="nm">${esc(s.name)}</div>
+    <div class="bar"><i style="width:${p.toFixed(1)}%;background:${HEX[s.state]}"></i></div>
+    <div class="meta">${s.in_service?`<span><b>${s.bikes}</b> ${s.bikes>1?"vélos":"vélo"}</span><span><b>${s.docks}</b> ${s.docks>1?"places":"place"}</span>`:`<span>Fermée</span><span>n° ${esc(s.id)}</span>`}</div></div>`}).join("")
+    :`<div class="empty">Aucune station ne s'appelle « ${esc(q)} ». Essaie un autre nom.</div>`;
+  $("more").hidden=rows.length<=shown;
 }
+
+/* ---------- alertes ---------- */
 function renderAlerts(){
-  $("seuils").innerHTML=`Presque vide : ${esc(data.low_bikes)} vélos ou moins. Presque pleine : ${esc(data.low_docks)} places ou moins. Mêmes règles que <code>velo alerts</code>.`;
-  const st=data.stations,MAX=10;
-  const groups=[["Peu de vélos","#d7141f",st.filter(s=>["empty","low_bikes"].includes(s.state)).sort((a,b)=>a.bikes-b.bikes),s=>plural(s.bikes,"vélo")],
-    ["Peu de places","#d98200",st.filter(s=>["full","low_docks"].includes(s.state)).sort((a,b)=>a.docks-b.docks),s=>plural(s.docks,"place")],
-    ["Hors service","#8a9097",st.filter(s=>s.state==="out"),()=>"fermée"]];
-  $("alerts").innerHTML=groups.map(([h,c,l,f])=>`<div class="al" style="border-top:6px solid ${c}"><h3><span>${h}</span><span class="num" style="color:${c}">${l.length}</span></h3><ul>${l.length?l.slice(0,MAX).map(s=>`<li data-id="${esc(s.id)}"><span>${esc(s.name)}</span><span>${f(s)}</span></li>`).join("")+(l.length>MAX?`<li class="hint" style="cursor:default">et ${l.length-MAX} autres</li>`:""):`<li class="hint" style="cursor:default">Aucune station, tout va bien.</li>`}</ul></div>`).join("");
+  $("seuils").textContent=`Presque vide : ${data.low_bikes} vélos ou moins. Presque pleine : ${data.low_docks} places ou moins. Les mêmes règles que velo alerts.`;
+  const st=data.stations,MAX=8;
+  const g=[["Peu de vélos","#e0101e",st.filter(s=>["empty","low_bikes"].includes(s.state)).sort((a,b)=>a.bikes-b.bikes),s=>pl(s.bikes,"vélo")],
+    ["Peu de places","#ff8a00",st.filter(s=>["full","low_docks"].includes(s.state)).sort((a,b)=>a.docks-b.docks),s=>pl(s.docks,"place")],
+    ["Fermées","#8b8580",st.filter(s=>s.state==="out"),()=>"hors service"]];
+  $("alerts").innerHTML=g.map(([h,c,l,f])=>`<div class="al" style="--c:${c}"><div class="big">${l.length}</div><h3>${h}</h3><ul>${l.length?l.slice(0,MAX).map(s=>`<li data-id="${esc(s.id)}"><span>${esc(s.name)}</span><span>${f(s)}</span></li>`).join("")+(l.length>MAX?`<li class="soft" style="cursor:default">et ${l.length-MAX} autres</li>`:""):`<li class="soft" style="cursor:default">Rien à signaler</li>`}</ul></div>`).join("");
 }
-function ring(s){const t=s.bikes+s.docks,p=s.in_service&&t?s.bikes/t:0,C=2*Math.PI*26;
-  return`<svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="${HEX[s.state]}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(p*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/><text x="32" y="39" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="20" fill="var(--ink)">${s.in_service?s.bikes:"–"}</text></svg>`}
+
+/* ---------- terminal ---------- */
+const CMDS=["status","alerts","station search gare","favorites","network list"];
+function termText(c){
+  const m=data.summary,n=data.network.name,st=data.stations,low=st.filter(s=>["empty","low_bikes"].includes(s.state)).slice(0,4),fav=st.filter(s=>s.favorite).slice(0,4);
+  const pad=(s,w)=>String(s).padEnd(w);const rows=[];
+  if(c==="status")rows.push(`<span class="g">${esc(n)}</span> · ${new Date(data.updated).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}`,"",`Stations   en service ${m.in_service} / ${m.total}   hors service ${m.out_of_service}`,`           vides ${m.empty}        pleines ${m.full}`,`Vélos      disponibles ${m.bikes}   places libres ${m.docks}`,`           taux de remplissage <span class="p">${m.fill_rate} %</span>`);
+  if(c==="alerts"){rows.push(`<span class="r">Peu de vélos</span>`);low.forEach(s=>rows.push(`  ${pad(esc(s.id),6)}${pad(esc(s.name),26)}${pl(s.bikes,"vélo")}`));if(!low.length)rows.push("  aucune")}
+  if(c==="station search gare"){const f=st.filter(s=>plain(s.name).includes("gare")).slice(0,5);rows.push(`${pad("N°",7)}Station`);f.forEach(s=>rows.push(`${pad(esc(s.id),7)}${esc(s.name)}`));if(!f.length)rows.push(`<span class="r">Erreur :</span> aucune station ne correspond à « gare ».`)}
+  if(c==="favorites"){rows.push(`${pad("Station",26)}Vélos  Places`);fav.forEach(s=>rows.push(`${pad(esc(s.name),26)}${pad(s.in_service?s.bikes:"–",7)}${s.in_service?s.docks:"–"}`));if(!fav.length)rows.push("Aucun favori pour l'instant.")}
+  if(c==="network list")nets.forEach(x=>rows.push(`${x.key===net?"*":" "}  ${pad(esc(x.key),8)}${esc(x.name)}`));
+  return`<span class="p">$</span> velo ${esc(c)}${c==="status"&&net!=="vlille"?" --network "+esc(net):""}\n${rows.join("\n")}\n\n<span class="p">$</span> <span class="caret"></span>`;
+}
+function renderTerm(){
+  $("cmds").innerHTML=CMDS.map(c=>`<button type="button" aria-pressed="${c===cmd}" data-cmd="${esc(c)}">velo ${esc(c)}</button>`).join("");
+  $("code").innerHTML=termText(cmd);
+}
+
+/* ---------- favoris ---------- */
+function ring(s){const t=s.bikes+s.docks,p=s.in_service&&t?s.bikes/t:0,C=2*Math.PI*34;
+  return`<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="none" stroke="${HEX[s.state]}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(p*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 42 42)"/><text x="42" y="51" text-anchor="middle" font-family="Big Shoulders Display,Impact,sans-serif" font-weight="900" font-size="28" fill="var(--ink)">${s.in_service?s.bikes:"–"}</text></svg>`}
 function renderFavs(){
   const l=data.stations.filter(s=>s.favorite);
-  $("favs").innerHTML=l.length?l.map(s=>`<button class="fav" type="button" data-id="${esc(s.id)}">${ring(s)}<span><b>${esc(s.name)}</b><span class="hint">${s.in_service?plural(s.bikes,"vélo")+" · "+plural(s.docks,"place"):"Fermée"}</span></span></button>`).join("")
-    :`<div class="emptyfav">Aucun favori sur ${esc(data.network.name)}. Cliquez sur ☆ dans la liste ou sur la fiche d'une station pour la retrouver ici.</div>`;
+  $("favs").innerHTML=l.length?l.map(s=>`<button class="fv" type="button" data-id="${esc(s.id)}">${ring(s)}<span><b>${esc(s.name)}</b><span class="soft">${s.in_service?pl(s.bikes,"vélo")+" · "+pl(s.docks,"place"):"Fermée"}</span></span></button>`).join("")
+    :`<div class="nofav">Pas encore de favori sur ${esc(data.network.name)}. Touche ☆ sur une station pour la garder ici.</div>`;
 }
-function pick(id,scroll){
-  sel=id;drawMap();renderCard();const s=station(id);
-  if(map&&s&&s.lat!=null)map.setView([s.lat,s.lon],Math.max(map.getZoom(),15));
-  if(scroll)$("carte").scrollIntoView({behavior:"smooth"});
-}
-async function toggleFav(id){
-  const s=station(id);if(!s)return;
-  try{await API(`/api/favorites/${s.favorite?"remove":"add"}?network=${encodeURIComponent(net)}&id=${encodeURIComponent(id)}`,{method:"POST"});
-    s.favorite=!s.favorite;showMsg("");renderCard();renderList();renderFavs()}
-  catch(e){showMsg(e.message);$("msg").scrollIntoView({behavior:"smooth",block:"center"})}
-}
+
+/* ---------- interactions ---------- */
+function renderAll(){renderStats();renderChips();drawMap();renderSheet();renderCards();renderAlerts();renderTerm();renderFavs()}
+function pick(id,scroll){sel=id;drawMap();renderSheet();const s=data.stations.find(x=>x.id===id);
+  if(map&&s&&s.lat!=null)map.flyTo([s.lat,s.lon],Math.max(map.getZoom(),15),{duration:.6});
+  if(scroll)$("carte").scrollIntoView({behavior:"smooth"})}
+async function toggleFav(id){const s=data.stations.find(x=>x.id===id);if(!s)return;
+  try{await api(`/api/favorites/${s.favorite?"remove":"add"}?network=${encodeURIComponent(net)}&id=${encodeURIComponent(id)}`,{method:"POST"});s.favorite=!s.favorite;renderSheet();renderCards();renderFavs();renderTerm()}
+  catch(e){$("when").textContent=e.message}}
 document.addEventListener("click",e=>{
-  if(e.target.closest("[data-close]")){sel=null;drawMap();renderCard();return}
+  if(e.target.closest("[data-close]")){sel=null;drawMap();renderSheet();return}
   const f=e.target.closest("[data-fav]");if(f){e.stopPropagation();toggleFav(f.dataset.fav);return}
-  const t=e.target.closest("[data-net]");if(t&&t.dataset.net!==net){net=t.dataset.net;try{localStorage.setItem("velo-net",net)}catch(x){}
-    sel=null;q="";$("q").value="";shown=PAGE;filter="all";document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-pressed",b===t));load();return}
-  const c=e.target.closest("[data-f]");if(c){filter=c.dataset.f;renderFilters();drawMap();return}
+  const n=e.target.closest("[data-net]");if(n&&n.dataset.net!==net){net=n.dataset.net;try{localStorage.setItem("velo-net",net)}catch(x){}
+    sel=null;filter="all";q="";$("q").value="";shown=24;document.querySelectorAll(".net").forEach(b=>b.setAttribute("aria-pressed",b===n));load();return}
+  const c=e.target.closest("[data-f]");if(c){filter=c.dataset.f;renderChips();drawMap();return}
+  const so=e.target.closest("[data-sort]");if(so){sort=so.dataset.sort;renderCards();return}
+  const cm=e.target.closest("[data-cmd]");if(cm){cmd=cm.dataset.cmd;renderTerm();return}
   const d=e.target.closest("[data-id]");if(d)pick(d.dataset.id,!e.target.closest("#map"));
 });
-$("q").addEventListener("input",e=>{q=e.target.value;shown=PAGE;renderList()});
-$("more").addEventListener("click",()=>{shown+=PAGE*3;renderList()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".card"))pick(e.target.dataset.id,true)});
+$("q").addEventListener("input",e=>{q=e.target.value;shown=24;renderCards()});
+$("more").addEventListener("click",()=>{shown+=48;renderCards()});
 $("reload").addEventListener("click",load);
+let lastY=0;addEventListener("scroll",()=>{const y=scrollY;$("nav").classList.toggle("hide",y>lastY&&y>400);lastY=y},{passive:true});
 const ro=new ResizeObserver(()=>{if(data&&!map)drawMap()});ro.observe($("map"));
-setInterval(()=>{left--;$("next").textContent=data?"· mise à jour dans "+Math.max(left,0)+" s":"";if(left<=0&&!document.hidden)load()},1000);
-loadNets().then(load).catch(e=>{showMsg("Le service Vélo ne répond pas : "+e.message+". Lancez « velo serve » dans un terminal.");$("when").textContent="Pas de données"});
+setInterval(()=>{left--;$("next").textContent=data?"· nouvelle mise à jour dans "+Math.max(left,0)+" s":"";if(left<=0&&!document.hidden)load()},1000);
+loadNets().then(load).catch(e=>{$("when").textContent="Impossible de charger : "+e.message});
 }
 </script>
 </body>

@@ -50,7 +50,7 @@ def call(url: str, method: str = "GET") -> tuple[int, dict | str]:
 
 def test_page_et_api(site: str) -> None:
     code, page = call(site + "/")
-    assert code == 200 and "<title>Vélo</title>" in page
+    assert code == 200 and "Vélo" in page and "/api/status" in page
 
     code, nets = call(site + "/api/networks")
     assert code == 200 and nets == [{"key": "vlille", "name": "V'Lille", "default": True}]
