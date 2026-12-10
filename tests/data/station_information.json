@@ -4,12 +4,48 @@
   "version": "2.3",
   "data": {
     "stations": [
-      {"station_id": "1", "name": "Gare Lille Flandres", "capacity": 20},
-      {"station_id": "2", "name": "Solférino", "capacity": 12},
-      {"station_id": "3", "name": "Rihour", "capacity": 12},
-      {"station_id": "4", "name": "Porte de Douai", "capacity": 10},
-      {"station_id": "5", "name": "Vauban", "capacity": 16},
-      {"station_id": "10", "name": "Gare Lille Europe", "capacity": 30}
+      {
+        "station_id": "1",
+        "name": "Gare Lille Flandres",
+        "capacity": 20,
+        "lat": 50.6366,
+        "lon": 3.07
+      },
+      {
+        "station_id": "2",
+        "name": "Solférino",
+        "capacity": 12,
+        "lat": 50.6293,
+        "lon": 3.0559
+      },
+      {
+        "station_id": "3",
+        "name": "Rihour",
+        "capacity": 12,
+        "lat": 50.6365,
+        "lon": 3.0605
+      },
+      {
+        "station_id": "4",
+        "name": "Porte de Douai",
+        "capacity": 10,
+        "lat": 50.6206,
+        "lon": 3.0732
+      },
+      {
+        "station_id": "5",
+        "name": "Vauban",
+        "capacity": 16,
+        "lat": 50.6371,
+        "lon": 3.0482
+      },
+      {
+        "station_id": "10",
+        "name": "Gare Lille Europe",
+        "capacity": 30,
+        "lat": 50.6392,
+        "lon": 3.0756
+      }
     ]
   }
 }
