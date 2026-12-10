@@ -33,8 +33,6 @@ class StationInfo:
     station_id: str
     name: str
     capacity: int | None
-    lat: float | None = None  # position GPS, pour la carte du site (velo serve)
-    lon: float | None = None
 
 
 @dataclass(frozen=True)

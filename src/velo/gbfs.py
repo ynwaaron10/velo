@@ -223,19 +223,10 @@ def parse_station_information(data: dict[str, Any]) -> dict[str, StationInfo]:
             name=name.strip(),
             capacity=capacity if isinstance(capacity, int) and not isinstance(capacity, bool)
             else None,
-            lat=_coordinate(raw.get("lat"), 90),
-            lon=_coordinate(raw.get("lon"), 180),
         )
     if not result:
         raise NetworkError("station_information ne contient aucune station valide.")
     return result
-
-
-def _coordinate(value: Any, limit: float) -> float | None:
-    """Une latitude ou une longitude valide, sinon None (la station n'ira pas sur la carte)."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value) if -limit <= value <= limit else None
 
 
 def _count(raw: dict[str, Any], *keys: str) -> int:

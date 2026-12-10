@@ -16,25 +16,13 @@ import argparse
 import logging
 import re
 import time
-import webbrowser
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from rich.console import Group
 from rich.live import Live
 
-from velo import (
-    display,
-    favorites,
-    gbfs,
-    history,
-    networks,
-    query,
-    search,
-    states,
-    storage,
-    web,
-)
+from velo import display, favorites, gbfs, history, networks, query, search, states, storage
 from velo.config import (
     MIN_DASHBOARD_REFRESH,
     MIN_INTERVAL_SECONDS,
@@ -501,24 +489,4 @@ def cmd_query(args: argparse.Namespace, config: Config) -> int:
     if result.interrupted:
         display.print_warning("la sélection comporte des interruptions.")
     display.console.print(display.render_query(result, args.metric, args.by, stations))
-    return 0
-
-
-# --- velo serve (fonctionnalité avancée : service web) ------------------------------------
-
-
-def cmd_serve(args: argparse.Namespace, config: Config) -> int:
-    """Lance le site web de Vélo sur cet ordinateur, jusqu'à Ctrl+C. Voir web.py."""
-    server = web.make_server(config, args.host, args.port)
-    url = f"http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{server.server_port}"
-    display.console.print(f"Site Vélo : {url}   (Ctrl+C pour arrêter)")
-    log.info("Site web démarré sur %s", url)
-    if not args.no_browser:
-        webbrowser.open(url)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        display.console.print("Site arrêté.")
-    finally:
-        server.server_close()
     return 0

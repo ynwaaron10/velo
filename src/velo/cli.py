@@ -92,15 +92,6 @@ def build_parser() -> argparse.ArgumentParser:
     # velo status
     commands_.add_parser("status", parents=with_net, help="résumé de l'état du réseau en temps réel")
 
-    # velo serve [--port N] [--host ADRESSE] [--no-browser] : le site web
-    serve = commands_.add_parser("serve", help="ouvre le site web de Vélo (carte, stations, alertes)")
-    serve.add_argument("--port", type=positive_int, default=8000, metavar="N",
-                       help="port du site (défaut : 8000)")
-    serve.add_argument("--host", default="127.0.0.1", metavar="ADRESSE",
-                       help="adresse d'écoute (défaut : 127.0.0.1, cet ordinateur seulement)")
-    serve.add_argument("--no-browser", action="store_true",
-                       help="ne pas ouvrir le navigateur automatiquement")
-
     # velo network list | add <nom> <url> [--label NOM] | remove <nom> | default <nom>
     network = commands_.add_parser("network", help="gérer plusieurs réseaux (Vélib', Vélo'v...)")
     network_sub = network.add_subparsers(dest="network_command", required=True, metavar="ACTION")
@@ -198,7 +189,6 @@ def build_parser() -> argparse.ArgumentParser:
 # Un dictionnaire au lieu de dix « if ... elif ... » : plus court et plus clair.
 HANDLERS: dict[str, Callable[[argparse.Namespace, Config], int]] = {
     "network": commands.cmd_network,
-    "serve": commands.cmd_serve,
     "refresh": commands.cmd_refresh,
     "status": commands.cmd_status,
     "station": commands.cmd_station,
@@ -221,7 +211,7 @@ def run(args: argparse.Namespace) -> int:
     config = load_config(args.config or default_config_path())
     logs.set_console_level(config.log_level)
     logs.add_file(config.data_folder)
-    if args.command not in ("network", "refresh", "serve"):  # ceux-là gèrent plusieurs réseaux
+    if args.command not in ("network", "refresh"):  # ces deux-là gèrent plusieurs réseaux
         # Le réseau de la commande : --network, sinon le réseau par défaut (networks.py).
         config = networks.resolve(config, getattr(args, "network", None))
     log.debug("Commande : %s", vars(args))

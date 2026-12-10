@@ -90,7 +90,6 @@ uv run ruff check    # vérifie que le code est propre
 | `velo collect [--interval S] [--duration D \| --until "AAAA-MM-JJ HH:MM" \| --once]` | noter l'état du réseau à intervalle régulier |
 | `velo history [--from AAAA-MM-JJ] [--to AAAA-MM-JJ]` | voir ce qui a été noté |
 | `velo query --metric M [M ...] [filtres] [--by G] [--top N]` | analyser ce qui a été noté |
-| `velo serve [--port N] [--no-browser]` | ouvre le site web de Vélo dans le navigateur : carte, stations, alertes, favoris (voir [Fonctionnalités avancées](#fonctionnalités-avancées)) |
 | `velo network list` / `add <nom> <url>` / `remove <nom>` / `default <nom>` | gérer plusieurs réseaux (voir [Fonctionnalités avancées](#fonctionnalités-avancées)) |
 
 Toutes les commandes acceptent aussi `--network <nom>` pour choisir un autre réseau que V'Lille, par exemple `velo status --network velib`. Pour `velo refresh`, on peut en donner plusieurs (`--network velib vlille`) ; sans `--network`, il met à jour tous les réseaux.
@@ -288,8 +287,6 @@ cli.py → commands.py → config.py      les réglages
 | `history.py` | le découpage en périodes |
 | `query.py` | trier, grouper, calculer |
 | `display.py` | tout l'affichage dans le terminal (avec Rich), sans aucun calcul |
-| `web.py` | le service web de `velo serve` : les adresses `/api/...` et la page du site |
-| `site.html` | la page du site (carte, stations, alertes, favoris), livrée avec l'outil |
 | `networks.py` | la liste des réseaux, le réseau par défaut, et le choix du réseau avec `--network` |
 | `logs.py` | le journal de bord, à l'écran et dans `velo.log` |
 | `errors.py` | les erreurs prévues (`VeloError`) |
@@ -350,41 +347,3 @@ Le `<nom>` est un nom court qu'on tape dans les commandes (`velib`) : des minusc
 - **`velo refresh` continue même si un réseau est en panne.** Si Vélib' ne répond pas, V'Lille est quand même mis à jour : l'erreur est affichée, et le code de sortie vaut 1 pour signaler qu'il y a eu un problème. Les noms donnés à `--network` sont tous vérifiés avant de commencer : une faute de frappe donne tout de suite une erreur claire.
 
 Tests : `tests/test_networks.py` vérifie les règles une par une, et `tests/test_cli.py` lance les vraies commandes de bout en bout avec un faux Vélib', qui a les mêmes particularités que le vrai (pas de `vehicle_types`, `lastUpdatedOther`).
-
-### Service web : le site de Vélo
-
-```bash
-velo serve                  # ouvre http://localhost:8000 dans le navigateur (Ctrl+C pour arrêter)
-velo serve --port 8080      # sur un autre port
-velo serve --no-browser     # sans ouvrir le navigateur
-```
-
-`velo serve` lance un petit service web sur l'ordinateur et ouvre le site de Vélo :
-
-- les **chiffres clés** du réseau, comme `velo status` ;
-- une **vraie carte** (Leaflet et OpenStreetMap) où chaque station est un point coloré selon son état, avec des filtres ;
-- la **fiche** de la station cliquée : vélos, places, remplissage ;
-- la **liste des stations**, avec une recherche ;
-- les **alertes**, avec les mêmes seuils que `velo alerts` ;
-- les **favoris**, qui sont les mêmes que ceux de `velo favorites` ;
-- le **choix du réseau** (V'Lille, Vélib'…), avec tous les réseaux de `velo network list`.
-
-Les données sont mises à jour toutes les minutes.
-
-| Adresse | Ce qu'elle renvoie |
-|---|---|
-| `GET /` | la page du site |
-| `GET /api/networks` | les réseaux connus, comme `velo network list` |
-| `GET /api/status?network=velib` | l'état de toutes les stations, en direct |
-| `POST /api/favorites/add?network=...&id=...` | ajoute un favori, comme `velo favorites add` |
-| `POST /api/favorites/remove?network=...&id=...` | retire un favori |
-
-**Nos choix, et pourquoi**
-
-- **La page ne calcule rien.** Elle demande tout au service web, qui réutilise le code de l'outil (`gbfs.py`, `states.py`, `networks.py`, `favorites.py`). Une station est donc « vide » ou « hors service » exactement selon les mêmes règles dans le terminal et sur le site.
-- **Le module `http.server` de Python plutôt que FastAPI.** Il est livré avec Python : rien de plus à installer, et l'outil reste aussi simple à installer qu'avant. Pour cinq adresses, c'est largement suffisant.
-- **Seulement sur cet ordinateur par défaut** (`127.0.0.1`) : personne d'autre sur le réseau ne peut ouvrir le site ni changer les favoris.
-- **Les positions des stations** (`lat`, `lon`) sont maintenant lues dans `station_information`. Une station sans position valide reste dans la liste, mais pas sur la carte.
-- **Les erreurs restent claires** : un réseau qui ne répond pas affiche un message sur le site au lieu de le faire planter. Si le port est déjà pris, `velo serve` propose d'en choisir un autre.
-
-Tests : `tests/test_web.py` lance le vrai service web sur un port libre, puis vérifie la page, les adresses `/api`, les favoris partagés avec la commande et les messages d'erreur.
