@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vélo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Site de Vélo, servi par « velo serve » (voir web.py). Une seule page : elle lit /api/... */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#15171a,#eceef0);--soft:light-dark(#5d636b,#a3a9b1);--line:light-dark(#e3e5e8,#2a2d31);--panel:light-dark(#f4f5f6,#1b1d20);--red:#d7141f;
+--ok:#2f8a3b;--empty:#d7141f;--low_bikes:#f2777d;--full:#c57a00;--low_docks:#e8b64a;--out:#8a9097}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+h2{font-size:30px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding-block:clamp(22px,3vw,44px)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hint{color:var(--soft);margin:0}
+.sw{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none;vertical-align:-1px}
+.badge{display:inline-block;color:#fff;border-radius:6px;padding:2px 10px;font-size:14px;font-weight:600}
+.btn{border:1.5px solid var(--ink);background:var(--bg);border-radius:10px;min-height:44px;padding:8px 16px;font-weight:600}
+.btn.on{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+.top{background:var(--red);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;min-height:60px}
+.logo{display:flex;align-items:center;gap:10px;font:700 26px "Barlow Condensed",sans-serif;color:#fff;text-decoration:none}
+.nav{display:flex;flex-wrap:wrap;gap:2px 18px;margin-left:auto}
+.nav a{color:#fff;text-decoration:none;font-weight:500;padding:6px 0;border-bottom:2px solid transparent}
+.nav a:hover{border-color:#fff}
+
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 32px}
+.head h1{font-size:clamp(32px,5vw,50px)}
+.when{color:var(--soft);margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.link{border:0;background:none;padding:0;color:var(--ink);text-decoration:underline;font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 18px;min-height:44px;font-weight:600}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{margin:14px 0 0;padding:12px 16px;border-radius:10px;background:color-mix(in srgb,var(--red) 12%,var(--bg));border-left:4px solid var(--red)}
+.msg[hidden]{display:none}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));margin-top:22px;border-top:3px solid var(--ink)}
+.fig1{padding:12px 16px 4px 0;border-right:1px solid var(--line)}
+.fig1:last-child{border-right:0}
+.fig1 .num{font-size:clamp(32px,4.5vw,46px);white-space:nowrap}
+.fig1 span{display:block;color:var(--soft);font-size:14px}
+@media(max-width:600px){.fig1{border-right:0;border-bottom:1px solid var(--line)}}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;min-height:40px;font-size:15px}
+.chip[aria-pressed=true]{border-color:var(--ink);font-weight:600}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:20px}
+#map{height:min(68vh,600px);min-height:360px;border-radius:14px;background:var(--panel);z-index:0}
+.card{background:var(--panel);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px;align-self:start}
+.card h3{font-size:30px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kv div{background:var(--bg);border-radius:10px;padding:10px 12px}
+.kv .num{font-size:32px}
+.kv span{display:block;color:var(--soft);font-size:13px}
+.meter{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok)}
+@media(max-width:860px){.mapgrid{grid-template-columns:1fr}#map{height:58vh}}
+
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.search{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px;background:var(--bg);width:min(100%,360px)}
+.search input{border:0;background:transparent;outline:0;font-size:16px;width:100%;min-height:40px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--soft);border-bottom:2px solid var(--ink);padding:8px 10px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:7px 10px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+.star{border:0;background:none;font-size:20px;line-height:1;padding:4px;min-width:36px;min-height:36px;color:var(--soft)}
+.star[aria-pressed=true]{color:var(--full)}
+.more{margin-top:14px}
+@media(max-width:600px){table{font-size:14px}td,th{padding:6px 5px}.hide-sm{display:none}}
+
+.alerts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.al{border-top:4px solid;padding-top:10px}
+.al h3{font-size:22px;margin:0 0 8px;display:flex;justify-content:space-between}
+.al ul{list-style:none;margin:0;padding:0}
+.al li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.al li span:last-child{color:var(--soft);white-space:nowrap}
+@media(max-width:760px){.alerts{grid-template-columns:1fr}}
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:12px}
+.fav{border:1.5px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;background:var(--bg);text-align:left}
+.fav:hover{border-color:var(--ink)}
+.fav b{font:700 20px "Barlow Condensed",sans-serif}
+.foot{background:var(--ink);color:var(--bg);padding:22px 0;font-size:14px}
+.foot a{color:inherit}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#carte" aria-label="Vélo, accueil">
+      <svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.4"><circle cx="7" cy="15" r="5.5"/><circle cx="27" cy="15" r="5.5"/><path d="M7 15 13 5h11l3 10M13 5l5 10h9M11 3h5"/></g></svg>
+      Vélo
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#carte">Carte</a><a href="#stations">Stations</a><a href="#alertes">Alertes</a><a href="#favoris">Favoris</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>Réseau <span id="netName">…</span></h1>
+        <p class="when"><span id="when">Chargement des données…</span><span id="next"></span><button class="link" id="reload" type="button">Actualiser</button></p>
+      </div>
+      <div class="tabs" role="group" aria-label="Réseau" id="tabs"></div>
+    </div>
+    <p class="msg" id="msg" role="alert" hidden></p>
+    <div class="figs" id="figs"></div>
+  </div>
+</section>
+
+<section class="band" id="carte" style="padding-top:0">
+  <div class="wrap">
+    <div class="filters" role="group" aria-label="Filtrer la carte" id="filters"></div>
+    <div class="mapgrid">
+      <div id="map" role="region" aria-label="Carte des stations"></div>
+      <aside class="card" id="card" aria-live="polite"></aside>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="stations" style="border-top:1px solid var(--line)">
+  <div class="wrap">
+    <div class="bar">
+      <h2>Toutes les stations <span class="hint" id="count" style="font:500 18px Barlow,sans-serif"></span></h2>
+      <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g></svg><input id="q" type="search" placeholder="Chercher : gare, numéro…" aria-label="Chercher une station"></label>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th><span class="sr" style="position:absolute;left:-9999px">Favori</span></th><th class="n hide-sm">N°</th><th>Station</th><th>État</th><th class="n">Vélos</th><th class="n">Places</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <button class="btn more" id="more" type="button" hidden>Voir plus</button>
+  </div>
+</section>
+
+<section class="band" id="alertes" style="background:var(--panel)">
+  <div class="wrap">
+    <h2 style="margin-bottom:6px">Alertes</h2>
+    <p class="hint" style="margin-bottom:18px" id="seuils"></p>
+    <div class="alerts" id="alerts"></div>
+  </div>
+</section>
+
+<section class="band" id="favoris">
+  <div class="wrap">
+    <h2 style="margin-bottom:6px">Mes favoris</h2>
+    <p class="hint" style="margin-bottom:14px">Les mêmes favoris que la commande <code>velo favorites</code>.</p>
+    <div class="favs" id="favs"></div>
+  </div>
+</section>
+
+<footer class="foot"><div class="wrap">Vélo, projet de Langage interprété, ISEN Lille. Données au format GBFS, publiées par chaque réseau. Fond de carte © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</div></footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const COL={ok:"var(--ok)",empty:"var(--empty)",low_bikes:"var(--low_bikes)",full:"var(--full)",low_docks:"var(--low_docks)",out:"var(--out)"};
+const HEX={ok:"#2f8a3b",empty:"#d7141f",low_bikes:"#f2777d",full:"#c57a00",low_docks:"#e8b64a",out:"#8a9097"};
+const LABEL={ok:"En service",empty:"Vide",low_bikes:"Presque vide",full:"Pleine",low_docks:"Presque pleine",out:"Hors service"};
+const GROUPS=[["all","Toutes",null],["ok","En service",["ok"]],["bikes","Peu de vélos",["empty","low_bikes"]],["docks","Peu de places",["full","low_docks"]],["out","Hors service",["out"]]];
+const PAGE=60,REFRESH=60;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const plain=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+let nets=[],net=null,data=null,filter="all",sel=null,q="",shown=PAGE,left=REFRESH,fitted=null;
+try{net=localStorage.getItem("velo-net")}catch(e){}
+
+const map=window.L?L.map("map",{preferCanvas:true,zoomControl:true}).setView([50.63,3.06],13):null;
+if(map)L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+else $("map").innerHTML='<p class="hint" style="padding:20px">La carte n\'a pas pu se charger (pas d\'accès à internet ?). Le reste du site fonctionne.</p>';
+const layer=map?L.layerGroup().addTo(map):null;
+
+function showMsg(t){$("msg").textContent=t;$("msg").hidden=!t}
+async function api(path,opts){
+  const r=await fetch(path,opts);let body={};
+  try{body=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(body.error||("Erreur "+r.status));
+  return body;
+}
+async function loadNets(){
+  nets=await api("/api/networks");
+  if(!nets.some(n=>n.key===net))net=(nets.find(n=>n.default)||nets[0]).key;
+  $("tabs").innerHTML=nets.map(n=>`<button class="tab" type="button" aria-pressed="${n.key===net}" data-net="${esc(n.key)}">${esc(n.name)}</button>`).join("");
+}
+async function load(){
+  left=REFRESH;$("when").textContent="Mise à jour…";
+  try{
+    data=await api("/api/status?network="+encodeURIComponent(net));showMsg("");
+  }catch(e){
+    showMsg("Impossible de lire les données : "+e.message);$("when").textContent=data?"Dernières données affichées":"Pas de données";return;
+  }
+  const d=new Date(data.updated);
+  $("when").textContent="Données du "+d.toLocaleDateString("fr-FR",{day:"numeric",month:"long"})+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  if(sel&&!data.stations.some(s=>s.id===sel))sel=null;
+  renderAll();
+}
+const inGroup=(s,g)=>{const x=GROUPS.find(G=>G[0]===g);return!x[2]||x[2].includes(s.state)};
+const station=id=>data&&data.stations.find(s=>s.id===id);
+
+function renderAll(){
+  $("netName").textContent=data.network.name;document.title="Vélo · "+data.network.name;
+  const m=data.summary;
+  $("figs").innerHTML=[[m.in_service+" / "+m.total,"stations en service"],[m.bikes,"vélos disponibles"],[m.docks,"places libres"],[m.fill_rate+" %","taux de remplissage"],[m.empty+m.full+m.out_of_service,"vides, pleines ou fermées"]]
+    .map(([v,l])=>`<div class="fig1"><div class="num">${esc(v)}</div><span>${l}</span></div>`).join("");
+  renderFilters();drawMap();renderCard();renderTable();renderAlerts();renderFavs();
+}
+function renderFilters(){
+  $("filters").innerHTML=GROUPS.map(([k,l,st])=>{const n=data.stations.filter(s=>inGroup(s,k)).length;
+    const sw=st?`<span class="sw" style="background:${COL[st[0]]}"></span>`:"";
+    return`<button class="chip" type="button" aria-pressed="${filter===k}" data-f="${k}">${sw}${l} <span class="hint">${n}</span></button>`}).join("");
+}
+function drawMap(){
+  if(!map)return;layer.clearLayers();const pts=[];
+  for(const s of data.stations){
+    if(s.lat==null||s.lon==null||!inGroup(s,filter))continue;
+    const on=s.id===sel;pts.push([s.lat,s.lon]);
+    L.circleMarker([s.lat,s.lon],{radius:on?11:7,color:on?"#15171a":"#fff",weight:on?3:1.5,fillColor:HEX[s.state],fillOpacity:.92})
+      .bindTooltip(s.name).on("click",()=>pick(s.id,false)).addTo(layer);
+  }
+  if(fitted!==net&&pts.length){map.fitBounds(pts,{padding:[30,30]});fitted=net}
+}
+function renderCard(){
+  const s=station(sel);
+  if(!s){$("card").innerHTML=`<h3>Choisissez une station</h3><p class="hint">Cliquez sur un point de la carte, ou sur une station dans la liste ci-dessous.</p><div class="kv">${["ok","empty","full","out"].map(k=>`<div><span class="sw" style="background:${COL[k]}"></span> <b>${LABEL[k]}</b><span>${{ok:"vélos et places disponibles",empty:"aucun vélo",full:"aucune place",out:"ni location ni retour"}[k]}</span></div>`).join("")}</div>`;return}
+  const tot=s.bikes+s.docks,p=tot?Math.round(s.bikes/tot*100):0;
+  $("card").innerHTML=`<div><span class="badge" style="background:${COL[s.state]}">${LABEL[s.state]}</span></div><h3>${esc(s.name)}</h3><p class="hint" style="margin-top:-8px">Station n° ${esc(s.id)} · ${esc(data.network.name)}</p>
+  ${s.in_service?`<div class="kv"><div><div class="num">${s.bikes}</div><span>vélos disponibles</span></div><div><div class="num">${s.docks}</div><span>places libres</span></div></div>
+  <div><div style="display:flex;justify-content:space-between;font-size:14px;color:var(--soft)"><span>Remplissage</span><span>${p} %</span></div><div class="meter"><i style="width:${p}%;background:${COL[s.state]}"></i></div></div>`:`<p style="margin:0">Station fermée : on ne peut ni prendre ni rendre de vélo.</p>`}
+  <button class="btn${s.favorite?" on":""}" type="button" data-fav="${esc(s.id)}" aria-pressed="${s.favorite}">${s.favorite?"★ Dans mes favoris":"☆ Ajouter aux favoris"}</button>`;
+}
+function renderTable(){
+  const ql=plain(q.trim());
+  const rows=data.stations.filter(s=>!ql||plain(s.name).includes(ql)||s.id===q.trim());
+  $("count").textContent="("+rows.length+")";
+  $("rows").innerHTML=rows.length?rows.slice(0,shown).map(s=>`<tr data-id="${esc(s.id)}"><td><button class="star" type="button" data-fav="${esc(s.id)}" aria-pressed="${s.favorite}" aria-label="Favori : ${esc(s.name)}">${s.favorite?"★":"☆"}</button></td><td class="n hide-sm">${esc(s.id)}</td><td>${esc(s.name)}</td><td><span class="sw" style="background:${COL[s.state]}"></span> ${LABEL[s.state]}</td><td class="n">${s.in_service?s.bikes:"–"}</td><td class="n">${s.in_service?s.docks:"–"}</td></tr>`).join("")
+    :`<tr><td colspan="6" class="hint" style="padding:16px 10px">Aucune station ne correspond à « ${esc(q)} ».</td></tr>`;
+  $("more").hidden=rows.length<=shown;$("more").textContent="Voir plus ("+(rows.length-shown)+" autres)";
+}
+function renderAlerts(){
+  $("seuils").innerHTML=`Presque vide : ${esc(data.low_bikes)} vélos ou moins. Presque pleine : ${esc(data.low_docks)} places ou moins. Les mêmes seuils que <code>velo alerts</code> (réglables dans config.yaml).`;
+  const st=data.stations,MAX=12;
+  const groups=[["Peu de vélos","var(--empty)",st.filter(s=>["empty","low_bikes"].includes(s.state)).sort((a,b)=>a.bikes-b.bikes),s=>s.bikes+" vélo"+(s.bikes>1?"s":"")],
+    ["Peu de places","var(--full)",st.filter(s=>["full","low_docks"].includes(s.state)).sort((a,b)=>a.docks-b.docks),s=>s.docks+" place"+(s.docks>1?"s":"")],
+    ["Hors service","var(--out)",st.filter(s=>s.state==="out"),()=>"fermée"]];
+  $("alerts").innerHTML=groups.map(([h,c,l,f])=>`<div class="al" style="border-color:${c}"><h3><span>${h}</span><span>${l.length}</span></h3><ul>${l.length?l.slice(0,MAX).map(s=>`<li data-id="${esc(s.id)}"><span>${esc(s.name)}</span><span>${f(s)}</span></li>`).join("")+(l.length>MAX?`<li class="hint" style="cursor:default">et ${l.length-MAX} autres</li>`:""):`<li class="hint" style="cursor:default">Aucune station</li>`}</ul></div>`).join("");
+}
+function renderFavs(){
+  const l=data.stations.filter(s=>s.favorite);
+  $("favs").innerHTML=l.length?l.map(s=>`<button class="fav" type="button" data-id="${esc(s.id)}"><span><span class="badge" style="background:${COL[s.state]}">${LABEL[s.state]}</span></span><b>${esc(s.name)}</b><span class="hint">${s.in_service?s.bikes+" vélos · "+s.docks+" places":"Fermée"}</span></button>`).join("")
+    :`<p class="hint">Aucun favori sur ${esc(data.network.name)}. Cliquez sur ☆ dans la liste ou sur la fiche d'une station.</p>`;
+}
+function pick(id,scroll){
+  sel=id;drawMap();renderCard();const s=station(id);
+  if(map&&s&&s.lat!=null)map.setView([s.lat,s.lon],Math.max(map.getZoom(),15));
+  if(scroll)$("carte").scrollIntoView({behavior:"smooth"});
+}
+async function toggleFav(id){
+  const s=station(id);if(!s)return;
+  try{await api(`/api/favorites/${s.favorite?"remove":"add"}?network=${encodeURIComponent(net)}&id=${encodeURIComponent(id)}`,{method:"POST"});
+    s.favorite=!s.favorite;showMsg("");renderCard();renderTable();renderFavs();
+  }catch(e){showMsg(e.message)}
+}
+document.addEventListener("click",e=>{
+  const f=e.target.closest("[data-fav]");if(f){e.stopPropagation();toggleFav(f.dataset.fav);return}
+  const t=e.target.closest("[data-net]");if(t&&t.dataset.net!==net){net=t.dataset.net;try{localStorage.setItem("velo-net",net)}catch(x){}
+    sel=null;q="";$("q").value="";shown=PAGE;filter="all";document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-pressed",b===t));load();return}
+  const c=e.target.closest("[data-f]");if(c){filter=c.dataset.f;renderFilters();drawMap();return}
+  const d=e.target.closest("[data-id]");if(d)pick(d.dataset.id,true);
+});
+$("q").addEventListener("input",e=>{q=e.target.value;shown=PAGE;renderTable()});
+$("more").addEventListener("click",()=>{shown+=PAGE*3;renderTable()});
+$("reload").addEventListener("click",load);
+setInterval(()=>{left--;$("next").textContent=data?"prochaine mise à jour dans "+Math.max(left,0)+" s":"";if(left<=0&&!document.hidden)load()},1000);
+loadNets().then(load).catch(e=>{showMsg("Le service Vélo ne répond pas : "+e.message+". Lancez « velo serve » dans un terminal.");$("when").textContent="Pas de données"});
+}
+</script>
+</body>
+</html>
