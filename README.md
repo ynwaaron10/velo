@@ -2,6 +2,8 @@
 
 **Vélo**, c'est un petit programme qu'on lance dans le terminal pour savoir où il y a des vélos **V'Lille** à Lille, en ce moment même. Il sait aussi noter l'état du réseau pendant des heures, puis répondre à des questions du genre : « quelle station est le plus souvent vide le matin ? ».
 
+Il a aussi son **site web** : `velo serve` l'ouvre dans le navigateur, avec une carte des stations en direct.
+
 D'où viennent les données ? La Métropole de Lille (MEL) et Ilévia les publient gratuitement sur internet, dans un format standard qui s'appelle **GBFS**. Vélo va les lire, les range, et te les affiche proprement.
 
 > Projet final du module « Langage Interprété », ISEN Lille, 2026-2027.
@@ -359,17 +361,20 @@ velo serve --port 8080      # sur un autre port
 velo serve --no-browser     # sans ouvrir le navigateur
 ```
 
-`velo serve` lance un petit service web sur l'ordinateur et ouvre le site de Vélo :
+`velo serve` lance un petit service web sur l'ordinateur et ouvre le site de Vélo, dessiné comme une affiche de ville :
 
-- les **chiffres clés** du réseau, comme `velo status` ;
-- une **vraie carte** (Leaflet et OpenStreetMap) où chaque station est un point coloré selon son état, avec des filtres ;
-- la **fiche** de la station cliquée : vélos, places, remplissage ;
-- la **liste des stations**, avec une recherche ;
-- les **alertes**, avec les mêmes seuils que `velo alerts` ;
+- un **grand bandeau illustré** (façades flamandes, Beffroi, un cycliste qui traverse l'écran) avec le **choix du réseau** : tous ceux de `velo network list` ;
+- les **chiffres clés** du réseau, comme `velo status`, avec une jauge de remplissage ;
+- une **vraie carte** (Leaflet et OpenStreetMap) où chaque station est un point coloré selon son état, avec des **filtres** et la **fiche** de la station touchée (vélos à prendre, places pour rendre, remplissage) ;
+- **toutes les stations en cartes**, avec une barre vélos / places, une **recherche** et trois **tris** (A → Z, le plus de vélos, le plus de places) ;
+- les **alertes** : peu de vélos, peu de places, fermées, avec les mêmes seuils que `velo alerts` ;
+- une section **« Aussi dans ton terminal »** : un terminal où l'on clique sur `velo status`, `velo alerts`… pour voir la réponse de l'outil, calculée avec les mêmes données ;
 - les **favoris**, qui sont les mêmes que ceux de `velo favorites` ;
-- le **choix du réseau** (V'Lille, Vélib'…), avec tous les réseaux de `velo network list`.
+- un **bouton pour remonter** en haut de la page.
 
-Les données sont mises à jour toutes les minutes.
+Les données sont mises à jour toutes les minutes. Le site s'adapte au téléphone, et il est animé : façades qui montent, titre qui arrive mot par mot, sections qui apparaissent au défilement, terminal qui tape la commande, jauges qui se remplissent.
+
+Les six états d'une station ont chacun leur couleur : en service, presque vide, vide, presque pleine, pleine, hors service.
 
 | Adresse | Ce qu'elle renvoie |
 |---|---|
@@ -386,5 +391,9 @@ Les données sont mises à jour toutes les minutes.
 - **Seulement sur cet ordinateur par défaut** (`127.0.0.1`) : personne d'autre sur le réseau ne peut ouvrir le site ni changer les favoris.
 - **Les positions des stations** (`lat`, `lon`) sont maintenant lues dans `station_information`. Une station sans position valide reste dans la liste, mais pas sur la carte.
 - **Les erreurs restent claires** : un réseau qui ne répond pas affiche un message sur le site au lieu de le faire planter. Si le port est déjà pris, `velo serve` propose d'en choisir un autre.
+- **Une seule page, sans outil de construction.** `site.html` contient son HTML, son CSS et son JavaScript, sans framework ni étape de compilation. Seules la carte (Leaflet) et les polices viennent d'internet ; sans connexion, le site marche quand même, avec un plan simplifié à la place de la carte.
+- **La page marche aussi toute seule.** Ouverte sans `velo serve` (en double-cliquant sur le fichier), elle ne trouve pas le service : elle affiche alors des données d'exemple, et le dit clairement.
+- **Les animations respectent l'appareil.** Si l'ordinateur ou le téléphone demande moins d'animations (réglage d'accessibilité), elles sont coupées, et un bouton « Activer les animations » permet de les remettre. Elles ne se rejouent pas à chaque mise à jour des données.
+- **Les textes venant du réseau sont toujours échappés** avant d'être affichés : un nom de station ne peut pas injecter de code dans la page.
 
 Tests : `tests/test_web.py` lance le vrai service web sur un port libre, puis vérifie la page, les adresses `/api`, les favoris partagés avec la commande et les messages d'erreur.
