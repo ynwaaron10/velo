@@ -193,7 +193,8 @@ def test_network_add_list_status(fake_velib: dict, config_path: Path, capsys) ->
 
     assert velo(config_path, "network", "list") == 0
     out = capsys.readouterr().out
-    assert "vlille" in out and "velib" in out and "V'Lille (config.yaml)" in out
+    assert "vlille" in out and "velib" in out and "V'Lille" in out
+    assert "(config.yaml)" not in out
 
     assert velo(config_path, "status", "--network", "velib") == 0
     assert "Vélib' Métropole" in capsys.readouterr().out

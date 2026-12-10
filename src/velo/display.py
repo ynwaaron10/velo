@@ -111,9 +111,8 @@ def render_networks(networks: list[Network], default: str) -> Table:
     table.add_column("Réseau")
     table.add_column("Adresse gbfs.json")
     for network in networks:
-        source = " (config.yaml)" if network.from_config else ""
         table.add_row("*" if network.key == default else "", network.key,
-                      network.name + source, network.gbfs_url)
+                      network.name, network.gbfs_url)
     return table
 
 
