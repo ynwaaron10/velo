@@ -274,6 +274,15 @@ button{cursor:pointer}
   </div>
 </section>
 
+<style>
+.top-btn{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:1100;width:56px;height:56px;border:3px solid #fff;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 10px 26px rgba(40,0,5,.45);opacity:0;transform:translateY(20px) scale(.8);pointer-events:none;transition:opacity .25s,transform .25s,background .2s}
+.top-btn.show{opacity:1;transform:none;pointer-events:auto}
+.top-btn:hover{background:var(--red2);transform:translateY(-3px)}
+.top-btn svg{width:26px;height:26px}
+@media(max-width:600px){.top-btn{width:50px;height:50px}}
+</style>
+<button class="top-btn" id="toTop" type="button" aria-label="Remonter en haut de la page" title="Remonter en haut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
 <footer class="foot">
   <div class="wrap">
     <div class="big">Vélo.</div>
@@ -485,7 +494,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches(".c
 $("q").addEventListener("input",e=>{q=e.target.value;shown=24;renderCards()});
 $("more").addEventListener("click",()=>{shown+=48;renderCards()});
 $("reload").addEventListener("click",load);
-let lastY=0;addEventListener("scroll",()=>{const y=scrollY;$("nav").classList.toggle("hide",y>lastY&&y>400);lastY=y},{passive:true});
+let lastY=0;addEventListener("scroll",()=>{const y=scrollY;$("nav").classList.toggle("hide",y>lastY&&y>400);$("toTop").classList.toggle("show",y>600);lastY=y},{passive:true});
+$("toTop").addEventListener("click",()=>{scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});$("nav").classList.remove("hide");document.querySelector(".brand").focus({preventScroll:true})});
 const ro=new ResizeObserver(()=>{if(data&&!map)drawMap()});ro.observe($("map"));
 setInterval(()=>{left--;$("next").textContent=data?"· nouvelle mise à jour dans "+Math.max(left,0)+" s":"";if(left<=0&&!document.hidden)load()},1000);
 loadNets().then(load).catch(e=>{$("when").textContent="Impossible de charger : "+e.message});
